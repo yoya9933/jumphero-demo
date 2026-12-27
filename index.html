@@ -1,0 +1,2743 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'" />
+<title>跳跳勇者 · 網頁平台跳躍冒險</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; background:#0f1220; color:#e8ecf4; font-family:system-ui,"Segoe UI","Noto Sans TC",sans-serif; display:flex; flex-direction:column; align-items:center; min-height:100vh; }
+  header { padding:18px 12px 6px; text-align:center; }
+  h1 { font-size:22px; margin:0 0 6px; letter-spacing:1px; }
+  .hint { color:#9aa7bd; font-size:13px; margin:0; }
+  #stage { position:relative; width:100%; max-width:840px; padding:14px; }
+  canvas { width:100%; height:auto; display:block; border-radius:16px; background:#87ceeb; box-shadow:0 12px 34px rgba(0,0,0,.45); }
+  .panel { position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:12px; background:rgba(10,14,25,.78); border-radius:16px; text-align:center; padding:20px; overflow:auto; }
+  .panel.show { display:flex; }
+  .panel h2 { margin:0 0 4px; font-size:26px; }
+  .panel p { margin:0; color:#c3cede; font-size:14px; max-width:600px; line-height:1.7; white-space:pre-line; }
+  .btnrow { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .btn { pointer-events:auto; cursor:pointer; border:none; border-radius:12px; padding:10px 22px; font-size:15px; font-weight:700; background:#ff5670; color:#fff; box-shadow:0 6px 18px rgba(255,86,112,.4); }
+  .btn.alt { background:#2c7be5; box-shadow:0 6px 18px rgba(44,123,229,.4); }
+  .btn.lock { background:#3a4557; color:#8b97ad; cursor:not-allowed; box-shadow:none; }
+  .btn:active { transform:scale(.96); }
+  .btn.focus { outline:3px solid #ffd700; box-shadow:0 0 14px rgba(255,215,0,.45); }
+  .hud { position:absolute; top:20px; left:22px; right:22px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; pointer-events:none; font-weight:700; text-shadow:0 2px 4px rgba(0,0,0,.5); font-size:13px; }
+  .hud.hide { display:none; }
+  .hud span { background:rgba(10,14,25,.45); border-radius:10px; padding:4px 10px; }
+  .hud span.clickable { pointer-events:auto; cursor:pointer; }
+  .bossbar { position:absolute; top:62px; left:50%; transform:translateX(-50%); width:300px; max-width:88%; background:rgba(10,14,25,.55); border-radius:10px; padding:6px 12px; display:none; pointer-events:none; }
+  .bossbar.show { display:block; }
+  .bossbar .blabel { font-size:12px; font-weight:700; color:#ffcf9a; text-shadow:0 2px 4px rgba(0,0,0,.5); margin:0 0 4px; text-align:center; }
+  .bossbar .btrack { height:10px; background:#2a1412; border-radius:6px; overflow:hidden; }
+  .bossbar .bfill { height:100%; width:100%; background:linear-gradient(90deg,#ff7a3c,#c23210); border-radius:6px; transition:width .12s; }
+  .overlay { position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:12px; background:rgba(10,14,25,.72); border-radius:16px; text-align:center; padding:20px; overflow:auto; }
+  .overlay.show { display:flex; }
+  .overlay h2 { margin:0; font-size:26px; }
+  .overlay p { margin:0; color:#c3cede; font-size:14px; max-width:600px; line-height:1.6; white-space:pre-line; }
+  .touch { display:flex; gap:10px; margin-top:6px; justify-content:center; flex-wrap:wrap; }
+  .touch.hide { display:none; }
+  .tbtn { pointer-events:auto; cursor:pointer; user-select:none; touch-action:none; -webkit-tap-highlight-color:transparent; border:none; border-radius:12px; padding:12px 18px; font-size:16px; font-weight:800; background:#233246; color:#dfe8f5; }
+  .tbtn:active { background:#37507a; }
+  footer { padding:10px; color:#6f7d94; font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="pageTitle">跳跳勇者</h1>
+  <p class="hint" id="hintLine">← → 或 A/D 移動 · ↑ / W / 空白鍵 跳躍(可二段跳) · 踩敵人(藍色飛鳥可踩、紅色巨角怪會衝撞)、收集金幣 · 彈簧床 Super Jump · 移動平台 · 避開尖刺與刺球、熔岩池 · 到達旗幟即過關 · P 暫停 · M 音效</p>
+</header>
+<div id="stage">
+  <canvas id="game" width="840" height="480" aria-label="跳跳勇者遊戲畫面,使用方向鍵、WASD 或空白鍵操作" role="img"></canvas>
+  <div class="hud hide" id="hud">
+    <span id="levelLabel">關卡 1</span>
+    <span id="coinLabel">金幣 0/0</span>
+    <span id="scoreLabel">得分 0</span>
+    <span id="comboLabel">連擊 x1</span>
+    <span id="timeLabel"></span>
+    <span id="fpsLabel"></span>
+    <span id="fxLabel" style="display:none"></span>
+    <span id="deathLabel" style="display:none"></span>
+    <span id="lifeLabel">♥♥♥</span>
+    <span id="bestLabel">最佳 0</span>
+    <span id="soundLabel" class="clickable">音效 開</span>
+  </div>
+  <div class="bossbar" id="bossbar">
+    <div class="blabel" id="bosslabel">王</div>
+    <div class="btrack"><div class="bfill" id="bossfill"></div></div>
+  </div>
+  <div class="panel show" id="menu">
+    <div id="menuBody"></div>
+  </div>
+  <div class="overlay" id="overlay">
+    <h2 id="overlayTitle"></h2>
+    <p id="overlayMsg"></p>
+    <div class="btnrow">
+      <button class="btn" id="overlayBtn">繼續</button>
+      <button class="btn alt" id="overlayBtn2" style="display:none"></button>
+      <button class="btn alt" id="overlayBtn3" style="display:none"></button>
+    </div>
+  </div>
+  <div class="touch hide" id="touch">
+    <button class="tbtn" id="btnL" aria-label="向左移動">◀ 左</button>
+    <button class="tbtn" id="btnR" aria-label="向右移動">右 ▶</button>
+    <button class="tbtn" id="btnJ" aria-label="跳躍">跳躍 ⤒</button>
+    <button class="tbtn" id="btnPause" aria-label="暫停遊戲">暫停 ⏸</button>
+  </div>
+</div>
+<footer id="footLine">原創角色與素材 · 單檔 HTML,可直接開啟遊玩 · 六關冒險:草原、洞窟、天空、冰原、大漠、熔岩</footer>
+<script>
+(function(){
+  'use strict';
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  var W = canvas.width, H = canvas.height;
+
+  // ---- HiDPI 與減少動態效果偵測(v29 相容性)----
+  var reducedMotion = false;
+  try { reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
+  function fitCanvas(){
+    try {
+      var dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+      var rect = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : null;
+      var dw = rect ? Math.round(rect.width * dpr) : 0;
+      var dh = rect ? Math.round(rect.height * dpr) : 0;
+      if (dw > 0 && dh > 0) { canvas.width = dw; canvas.height = dh; ctx.setTransform(dw / W, 0, 0, dh / H, 0, 0); }
+    } catch (e) {}
+  }
+
+  // ---- DOM 參照 ----
+  var hudEl = document.getElementById('hud');
+  var menuEl = document.getElementById('menu');
+  var menuBody = document.getElementById('menuBody');
+  var overlayEl = document.getElementById('overlay');
+  var overlayTitle = document.getElementById('overlayTitle');
+  var overlayMsg = document.getElementById('overlayMsg');
+  var overlayBtn = document.getElementById('overlayBtn');
+  var overlayBtn2 = document.getElementById('overlayBtn2');
+  var overlayBtn2Fn = null;
+  var overlayBtn3 = document.getElementById('overlayBtn3');
+  var overlayBtn3Fn = null;
+  var touchEl = document.getElementById('touch');
+  var levelLabel = document.getElementById('levelLabel');
+  var coinLabel = document.getElementById('coinLabel');
+  var scoreLabel = document.getElementById('scoreLabel');
+  var lifeLabel = document.getElementById('lifeLabel');
+  var bestLabel = document.getElementById('bestLabel');
+  var soundLabel = document.getElementById('soundLabel');
+  var bossbarEl = document.getElementById('bossbar');
+  var bossFillEl = document.getElementById('bossfill');
+  var bossLabelEl = document.getElementById('bosslabel');
+  var fpsEl = document.getElementById('fpsLabel');
+  var timeLabel = document.getElementById('timeLabel');
+  var comboLabel = document.getElementById('comboLabel');
+  var deathLabel = document.getElementById('deathLabel');
+  var fxLabel = document.getElementById('fxLabel');
+  var lastTimeStr = '';
+
+  // ---- 物理常數(以 60Hz 物理步為基準)----
+  var GRAVITY = 0.55, MAX_SPEED = 4.2, ACCEL = 0.6, DECEL = 0.5, MAX_FALL = 13;
+  var JUMP = 11.5, JUMP_CUT = 0.42, MAX_JUMPS = 2, COYOTE = 6, BUFFER = 6;
+  var SPRING_POWER = 16.5, BOUNCE_POWER = 14, ENEMY_SPEED = 1.6, HOPPER_SPEED = 0.9, HOPPER_JUMP = 5, HOPPER_EVERY = 48;
+  var CRUMBLE_FRAMES = 30, CRUMBLE_RESPAWN = 180, BLINK_ON = 96, BLINK_OFF = 48;
+  var SPEED_BOOST = 6.3, JUMP_BOOST = 14.5, GRAVITY_LOW = 0.28, SWIM_GRAV = 0.14, SWIM_POWER = 4.6, SWIM_MAX_FALL = 3.0;
+  var STEP = 1000 / 60, MAX_DT = 250;
+  var PLAYER_W = 34, PLAYER_H = 44;
+var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷害,避免存檔點與敵人巡邏路徑重疊的重生陷阱
+  var GAME_VERSION = '1.3.0';
+
+  // ---- 語系(i18n):中文預設、英文替代;依瀏覽器語系自動選擇,可在設定中覆寫 ----
+  var LANG = 'zh';
+  var STR = {
+    '跳跳勇者': 'Jump Hero',
+    '開始遊戲': 'Start Game',
+    '選擇關卡': 'Select Level',
+    '操作說明': 'How to Play',
+    '成就': 'Achievements',
+    '關於': 'About',
+    '致謝': 'Credits',
+    '設定': 'Settings',
+    '設定會自動存檔,重啟後仍然保留。': 'Settings are saved automatically and kept after restarting.',
+    '畫面震動': 'Screen shake',
+    '色盲輔助配色': 'Colorblind palette',
+    '觸控按鈕': 'Touch buttons',
+    '自動': 'Auto',
+    '返回': 'Back',
+    '已解鎖': 'Unlocked',
+    '(解鎖時自動存檔)': ' (auto-saved on unlock)',
+    '(未解鎖)': ' (locked)',
+    '解鎖進度:': 'Unlocked:',
+    '(過關即解鎖下一關)': ' (clearing a level unlocks the next one)',
+    '難度:': 'Difficulty:',
+    '生命:': 'Lives: ',
+    '關於遊戲': 'About the Game',
+    '版本': 'Version',
+    '遊戲結束': 'Game Over',
+    '愛心用完了,再試一次吧!': 'Out of hearts - try again!',
+    '重新開始': 'Restart',
+    '返回主選單': 'Main Menu',
+    '過關啦!': 'Level Clear!',
+    '下一關': 'Next Level',
+    '恭喜全破!': 'All Levels Complete!',
+    '再玩一次': 'Play Again',
+    '暫停中': 'Paused',
+    '按 P / Esc 或點按鈕繼續遊戲': 'Press P / Esc or tap the button to resume',
+    '繼續': 'Resume',
+    '碰到尖刺!': 'Ouch - spikes!',
+    '掉進熔岩!': 'Fell into the lava!',
+    '掉下去了!': 'Fell down!',
+    '碰到刺球!': 'Hit a spiky ball!',
+    '碰到敵人!': 'Hit by an enemy!',
+    '被熔岩巨像撞上!': 'Rammed by the Colossus!',
+    '被熔岩彈擊中!': 'Hit by a lava shot!',
+    '護盾破碎!': 'Shield broken!',
+    '完美過關!': 'Perfect Clear!',
+    '+25 隱藏幣!': '+25 Bonus!',
+    '巨像進入憤怒狀態!': 'The Colossus is enraged!',
+    '+500 巨像崩倒!': '+500 Colossus down!',
+    '巨像 ': 'Colossus ',
+    '護盾!': 'Shield!',
+    '存檔點!': 'Checkpoint!',
+    '磁鐵 10 秒!': 'Magnet 10s!',
+    '無敵 8 秒!': 'Invincible 8s!',
+    '護盾': 'Shield',
+    '無敵': 'Invincible',
+    '磁鐵': 'Magnet',
+    '減速': 'Slow',
+    '時間減速 5 秒!': 'Time Slow 5s!',
+    '加速': 'Speed Boost',
+    '加速 7 秒!': 'Speed Boost 7s!',
+    '跳躍': 'Jump Boost',
+    '跳躍強化 6 秒!': 'Jump Boost 6s!',
+    '低重力': 'Low Gravity',
+    '低重力 8 秒!': 'Low Gravity 8s!',
+    '凍結': 'Freeze',
+    '凍結 5 秒!': 'Freeze 5s!',
+    '成就解鎖:': 'Achievement unlocked: ',
+    '關卡': 'Level',
+    '金幣': 'Coins',
+    '得分': 'Score',
+    '無': '—',
+    '最佳': 'Best',
+    '音效 關': 'Sound: Off',
+    '音效 開': 'Sound: On',
+    '音效音量': 'SFX Volume',
+    '音樂音量': 'Music Volume',
+    '關': 'Off',
+    '低': 'Low',
+    '正常': 'Normal',
+    '高': 'High',
+    '最大': 'Maximum',
+    '連擊': 'Combo',
+    '死亡': 'Deaths',
+    '王': 'Boss',
+    '熔岩巨像': 'Lava Colossus',
+    '草原': 'Grasslands',
+    '洞窟': 'Cave',
+    '天空': 'Sky',
+    '冰原': 'Ice Fields',
+    '大漠': 'Desert',
+    '熔岩': 'Lava',
+    '萌芽草原': 'Sprouting Grasslands',
+    '幽暗洞窟': 'Dark Grotto',
+    '雲上棧道': 'Cloud Trestle',
+    '霜凍冰原': 'Frostbound Ice Fields',
+    '烈日大漠': 'Scorching Desert',
+    '熔岩深淵': 'Lava Abyss',
+    '青翠山谷': 'Verdant Valley',
+    '鐘乳石穴': 'Stalactite Cave',
+    '高空浮橋': 'Skybridge',
+    '冰河裂縫': 'Glacial Crevasse',
+    '沙暴綠洲': 'Sandstorm Oasis',
+    '火山口': 'Volcano Crater',
+    '林間小徑': 'Forest Trail',
+    '暗河洞窟': 'Subterranean Cave',
+    '雲海天橋': 'Cloud Sea Bridge',
+    '極地冰窟': 'Polar Ice Hollow',
+    '黃金沙丘': 'Golden Dunes',
+    '岩漿瀑布': 'Magma Falls',
+    '遼闊原野': 'Vast Wilderness',
+    '深岩迷宮': 'Deep Rock Labyrinth',
+    '初次通關': 'First Clear',
+    '完成任何一個關卡': 'Clear any level',
+    '勇者全破': 'Full Adventure',
+    '完成全部六個關卡': 'Clear all six levels',
+    '毫髮無傷': 'Flawless',
+    '單關零死亡破關': 'Clear a level without dying',
+    '金幣收藏家': 'Coin Collector',
+    '單關收集全部金幣': 'Collect every coin in one level',
+    '連擊達人': 'Combo Master',
+    '單次連擊達 10 以上': 'Reach a combo of 10 or more',
+    '巨像終結者': 'Colossus Slayer',
+    '打倒熔岩巨像': 'Defeat the Lava Colossus',
+    '道具高手': 'Item Master',
+    '拾取護盾/磁鐵/無敵星星': 'Pick up Shield, Magnet or Star',
+    '硬核勇者': 'Hardcore Hero',
+    '在 Hard 難度下破關': 'Clear a level on Hard difficulty',
+    '極速通關': 'Speed Runner',
+    '45 秒內完成任一關卡': 'Clear any level within 45 seconds',
+    '連擊宗師': 'Combo Grandmaster',
+    '單次連擊達 15 以上': 'Reach a combo of 15 or more',
+    '金幣量產': 'Coin Surge',
+    '單關收集 15 個金幣': 'Collect 15 coins in one level',
+    '金幣宗師': 'Coin Grandmaster',
+    '六關皆收集 100% 金幣': 'Collect 100% coins in all six levels',
+    '九死一生': 'Close Call',
+    '單關僅剩 1 條命時破關': 'Clear a level with only 1 life left',
+    '完美過關': 'Perfect Clear',
+    '單關零死亡且採齊全部金幣破關': 'Clear a level with zero deaths and all coins',
+    '道具全收集': 'Full Arsenal',
+    '單關拾取全部 8 種道具': 'Collect all 8 power-up types in one level',
+    '全部金幣收集!': 'All coins collected!',
+    '重玩本關': 'Replay this level',
+    '← → 移動': 'Move: ← →',
+    '↑ 跳躍(可二段跳)': 'Jump: ↑ (double-jump!)',
+    '採金幣得分!': 'Grab coins for points!',
+    '熔岩巨像在前方的競技場!': 'The Colossus awaits ahead!',
+    '進入地下寶窟!': 'Entering the underground vault!',
+    '地下寶藏 +25!': 'Underground treasure +25!',
+    '地下寶窟全收集!': 'All underground treasure collected!',
+    '回到地面!': 'Back to the surface!',
+    '回到地下入口!': 'Back to the underground entrance!'
+  };
+  function tr(s){ return LANG === 'en' && STR[s] ? STR[s] : s; }
+
+  // ---- 難度 ----
+  var DIFFS = [
+    { id:'easy', name:'Easy', lives:5, spd:0.85, crumbleF:45 },
+    { id:'normal', name:'Normal', lives:3, spd:1, crumbleF:30 },
+    { id:'hard', name:'Hard', lives:2, spd:1.3, crumbleF:20 }
+  ];
+  var diffIdx = 1, enemyMul = 1;
+
+  // ---- 全域狀態 ----
+  var state = 'menu';            // menu / play / pause / over / clear / allclear
+  var menuView = 'title';        // title / select / help / ach / settings / about / credits
+  var resumeSave = null;
+  var menuButtons = [], menuFocus = 0;
+  var levelIdx = 0;
+  var score = 0, coinsGot = 0, lives = 3, crumbleFalls = 0;
+  var cameraX = 0, shakeT = 0, shakeMag = 0, hitStopT = 0;
+  var respawn = { x: 60, y: 300 };
+  var player = null;
+  var platforms = [], coins = [], enemies = [], springs = [], movers = [], spikes = [], lava = [], checkpoints = [], items = [], pipes = [], waterZones = [], windZones = [];
+  var goal = null, totalCoins = 0, worldWidth = 0, theme = 'grass';
+  var boss = null, bossShots = [], bossEngaged = false, bossWarned = false;
+  // ---- v206 地下寶窟(warp pipe)----
+  var inUnder = false, underWorld = null, surfWorld = null;
+  var underCoinsGot = 0, underTotalCoins = 0, underReturnPos = null, underReturnRespawn = null, pipeCd = 0;
+  var particles = [];
+  var combo = 0, comboTimer = 0;
+  var stompsThisLevel = 0, maxComboThisLevel = 0;
+  var floaters = [];
+  var fpsFrames = 0, fpsLast = 0, fpsVal = 0;
+
+  // ---- 成就 ----
+  var ACH = [
+    { id: 'first_clear', name: '初次通關', desc: '完成任何一個關卡' },
+    { id: 'all_clear', name: '勇者全破', desc: '完成全部六個關卡' },
+    { id: 'no_hurt', name: '毫髮無傷', desc: '單關零死亡破關' },
+    { id: 'coin_master', name: '金幣收藏家', desc: '單關收集全部金幣' },
+    { id: 'combo_king', name: '連擊達人', desc: '單次連擊達 10 以上' },
+    { id: 'boss_slayer', name: '巨像終結者', desc: '打倒熔岩巨像' },
+    { id: 'power_up', name: '道具高手', desc: '拾取護盾/磁鐵/無敵星星' },
+    { id: 'hard_clear', name: '硬核勇者', desc: '在 Hard 難度下破關' },
+    { id: 'speedrun', name: '極速通關', desc: '45 秒內完成任一關卡' },
+    { id: 'combo_master', name: '連擊宗師', desc: '單次連擊達 15 以上' },
+    { id: 'coin_surge', name: '金幣量產', desc: '單關收集 15 個金幣' },
+    { id: 'coin_grandmaster', name: '金幣宗師', desc: '六關皆收集 100% 金幣' },
+    { id: 'close_call', name: '九死一生', desc: '單關僅剩 1 條命時破關' },
+    { id: 'perfect_clear', name: '完美過關', desc: '單關零死亡且採齊全部金幣破關' },
+    { id: 'power_all', name: '道具全收集', desc: '單關拾取全部 8 種道具' }
+  ];
+  var achGot = [];
+  var deathsThisLevel = 0;
+  var powerTypesGot = {};
+
+  // ---- 設定 ----
+  var settings = { shake: true, colorblind: false, touch: true, lang: 'auto', sfxVol: 2, musicVol: 2 };
+  var CB_COLORS = {
+    '#8a4fd0': '#8b5cf6', '#e8873c': '#f59e0b', '#c96a26': '#b45309',
+    '#4fd0e8': '#06b6d4', '#3ab8d0': '#0891b2', '#d05340': '#ef4444',
+    '#b06a3c': '#d97706', '#f08a70': '#fb7185', '#cf8a5c': '#fbbf24',
+    '#c23d4e': '#e11d48', '#8a2332': '#9f1239', '#d84356': '#dc2626',
+    '#ffd3da': '#fbcfe8', '#c73d52': '#b91c1c'
+  };
+  function col(c){ return settings.colorblind ? (CB_COLORS[c] || c) : c; }
+  var frameCount = 0;
+  var lastTime = 0, acc = 0;
+  var keys = { left:false, right:false, jump:false, jumpPressed:false };
+
+  // ---- 本機保存 ----
+  function backupBroken(key, raw){ if (!raw) return; try { localStorage.setItem(key + '_broken', String(raw)); } catch (e) {} }
+  var bestScore = 0, muted = false, unlocked = 1;
+  var bestTimes = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+  var levelBests = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+  var coinPct = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+  var tutSeen = false;
+  try {
+    bestScore = parseInt(localStorage.getItem('ttys_best') || '0', 10) || 0;
+    muted = localStorage.getItem('ttys_mute') === '1';
+    unlocked = parseInt(localStorage.getItem('ttys_unlocked') || '1', 10) || 1;
+    if (unlocked < 1) unlocked = 1;
+    var dParsed = parseInt(localStorage.getItem('ttys_diff'), 10);
+    diffIdx = isNaN(dParsed) ? 1 : clamp(dParsed, 0, DIFFS.length - 1);
+    enemyMul = DIFFS[diffIdx].spd;
+    var achRaw = localStorage.getItem('ttys_ach');
+    try { achGot = achRaw ? JSON.parse(achRaw) : []; } catch (e) { achGot = []; backupBroken('ttys_ach', achRaw); }
+    if (!Array.isArray(achGot)) achGot = [];
+    var sParsed = null;
+    var settingsRaw = localStorage.getItem('ttys_settings');
+    try { sParsed = settingsRaw ? JSON.parse(settingsRaw) : null; } catch (e) { sParsed = null; backupBroken('ttys_settings', settingsRaw); }
+    if (sParsed && typeof sParsed === 'object') {
+      settings.shake = sParsed.shake !== false;
+      settings.colorblind = !!sParsed.colorblind;
+      settings.touch = sParsed.touch !== false;
+      if (typeof sParsed.lang === 'string') settings.lang = sParsed.lang;
+      if (typeof sParsed.sfxVol === 'number') settings.sfxVol = clamp(Math.round(sParsed.sfxVol), 0, 4);
+      if (typeof sParsed.musicVol === 'number') settings.musicVol = clamp(Math.round(sParsed.musicVol), 0, 4);
+    }
+    var v2 = null;
+    var v2Raw = localStorage.getItem('ttys_save_v2');
+    try { v2 = v2Raw ? JSON.parse(v2Raw) : null; } catch (e) { v2 = null; backupBroken('ttys_save_v2', v2Raw); }
+    if (v2 && typeof v2 === 'object') {
+      if (typeof v2.best === 'number') bestScore = v2.best;
+      if (typeof v2.muted === 'boolean') muted = v2.muted;
+      if (typeof v2.unlocked === 'number') unlocked = v2.unlocked;
+      if (typeof v2.diff === 'number') { diffIdx = clamp(v2.diff, 0, DIFFS.length - 1); enemyMul = DIFFS[diffIdx].spd; }
+      if (Array.isArray(v2.ach)) achGot = v2.ach;
+      if (v2.settings && typeof v2.settings === 'object') {
+        settings.shake = v2.settings.shake !== false;
+        settings.colorblind = !!v2.settings.colorblind;
+        settings.touch = v2.settings.touch !== false;
+        if (typeof v2.settings.lang === 'string') settings.lang = v2.settings.lang;
+        if (typeof v2.settings.sfxVol === 'number') settings.sfxVol = clamp(Math.round(v2.settings.sfxVol), 0, 4);
+        if (typeof v2.settings.musicVol === 'number') settings.musicVol = clamp(Math.round(v2.settings.musicVol), 0, 4);
+      }
+      if (v2.resume && typeof v2.resume === 'object' && typeof v2.resume.idx === 'number') resumeSave = { idx: v2.resume.idx };
+      if (Array.isArray(v2.times)) { for (var ti = 0; ti < bestTimes.length; ti++) bestTimes[ti] = (typeof v2.times[ti] === 'number' && v2.times[ti] > 0) ? v2.times[ti] : 0; }
+      if (Array.isArray(v2.levelBests)) { for (var li = 0; li < levelBests.length; li++) levelBests[li] = (typeof v2.levelBests[li] === 'number' && v2.levelBests[li] > 0) ? Math.round(v2.levelBests[li]) : 0; }
+      if (Array.isArray(v2.coinPct)) { for (var ci = 0; ci < coinPct.length; ci++) coinPct[ci] = (typeof v2.coinPct[ci] === 'number' && v2.coinPct[ci] >= 0) ? Math.min(100, Math.round(v2.coinPct[ci])) : 0; }
+      if (typeof v2.tutSeen === 'boolean') tutSeen = v2.tutSeen;
+    }
+  } catch (e) {}
+  function saveSave(){
+    try { localStorage.setItem('ttys_save_v2', JSON.stringify({ best: bestScore, muted: muted, unlocked: unlocked, diff: diffIdx, ach: achGot, settings: settings, resume: resumeSave, times: bestTimes, levelBests: levelBests, coinPct: coinPct, tutSeen: tutSeen })); } catch (e) {}
+  }
+  function saveBest(){ if (score > bestScore) { bestScore = score; } if (score > levelBests[levelIdx]) { levelBests[levelIdx] = score; } saveSave(); }
+  function saveMute(){ saveSave(); }
+  function saveUnlocked(){ saveSave(); }
+  function saveDiff(){ saveSave(); }
+  function saveAch(){ saveSave(); }
+  function saveSettings(){ saveSave(); }
+
+  function applyStaticLang(){
+    document.title = LANG === 'en' ? 'Jump Hero - Web Platformer Adventure' : '跳跳勇者 · 網頁平台跳躍冒險';
+    if (document.documentElement) document.documentElement.setAttribute('lang', LANG === 'en' ? 'en' : 'zh-Hant');
+    var eT = document.getElementById('pageTitle'); if (eT) eT.textContent = tr('跳跳勇者');
+    var eH = document.getElementById('hintLine');
+    if (eH) eH.textContent = LANG === 'en' ? '← → or A/D move · ↑ / W / Space jump (double jump) · stomp enemies and collect coins · springs and moving platforms · avoid spikes, spiky balls and lava pools · reach the flag to clear · P pause · M sound' : '← → 或 A/D 移動 · ↑ / W / 空白鍵 跳躍(可二段跳) · 踩敵人(藍色飛鳥可踩、紅色巨角怪會衝撞)、收集金幣 · 彈簧床 Super Jump · 移動平台 · 避開尖刺與刺球、熔岩池 · 到達旗幟即過關 · P 暫停 · M 音效';
+    var cv = document.getElementById('game');
+    if (cv) cv.setAttribute('aria-label', LANG === 'en' ? 'Jump Hero game canvas, controlled with arrow keys, WASD or Space' : '跳跳勇者遊戲畫面,使用方向鍵、WASD 或空白鍵操作');
+    var bL = document.getElementById('btnL'); if (bL) { bL.textContent = LANG === 'en' ? '◀ Left' : '◀ 左'; bL.setAttribute('aria-label', LANG === 'en' ? 'Move left' : '向左移動'); }
+    var bR = document.getElementById('btnR'); if (bR) { bR.textContent = LANG === 'en' ? 'Right ▶' : '右 ▶'; bR.setAttribute('aria-label', LANG === 'en' ? 'Move right' : '向右移動'); }
+    var bJ = document.getElementById('btnJ'); if (bJ) { bJ.textContent = LANG === 'en' ? 'Jump ⤒' : '跳躍 ⤒'; bJ.setAttribute('aria-label', LANG === 'en' ? 'Jump' : '跳躍'); }
+    var bP = document.getElementById('btnPause'); if (bP) { bP.textContent = LANG === 'en' ? 'Pause ⏸' : '暫停 ⏸'; bP.setAttribute('aria-label', LANG === 'en' ? 'Pause game' : '暫停遊戲'); }
+    var oB = document.getElementById('overlayBtn'); if (oB) oB.textContent = tr('繼續');
+    var bW = document.getElementById('bosslabel'); if (bW && !boss) bW.textContent = tr('王');
+    var fT = document.getElementById('footLine');
+    if (fT) fT.textContent = LANG === 'en' ? 'Original characters and assets · Single HTML file - open and play · Six levels: Grasslands, Cave, Sky, Ice Fields, Desert, Lava' : '原創角色與素材 · 單檔 HTML,可直接開啟遊玩 · 六關冒險:草原、洞窟、天空、冰原、大漠、熔岩';
+  }
+  function applyLang(){
+    if (settings.lang === 'en') LANG = 'en';
+    else if (settings.lang === 'zh') LANG = 'zh';
+    else { LANG = (typeof navigator !== 'undefined' && navigator.language && navigator.language.toLowerCase().indexOf('zh') !== 0) ? 'en' : 'zh'; }
+    applyStaticLang();
+  }
+  applyLang();
+  var achToastTimer = null;
+  function unlockAch(id){
+    if (achGot.indexOf(id) >= 0) return;
+    var nm = id;
+    for (var i = 0; i < ACH.length; i++) { if (ACH[i].id === id) { nm = ACH[i].name; break; } }
+    achGot.push(id); saveAch();
+    if (typeof window.notifySteamAchievement === 'function') { try { window.notifySteamAchievement(id); } catch (e) {} }
+    showAchToast(LANG === 'en' ? ('Achievement unlocked: ' + tr(nm)) : ('成就解鎖:' + nm));
+    sfxAch();
+  }
+  function showAchToast(msg){
+    var t = document.getElementById('achToast');
+    if (!t) {
+      t = document.createElement('div'); t.id = 'achToast';
+      t.setAttribute('aria-live', 'polite');
+      t.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#22274a;color:#ffd700;padding:10px 20px;border-radius:12px;font-size:14px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.5);z-index:100;pointer-events:none;opacity:0;transition:opacity .35s;max-width:88%;text-align:center;';
+      document.body.appendChild(t);
+    }
+    t.textContent = msg; t.style.opacity = '1';
+    if (achToastTimer) clearTimeout(achToastTimer);
+    achToastTimer = setTimeout(function(){ t.style.opacity = '0'; achToastTimer = null; }, 3200);
+  }
+
+  // ---- 音效 / 音樂(Web Audio 合成,無外部檔案)----
+  var actx = null;
+  function ensureAudio(){
+    if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (err) { actx = null; } }
+    if (actx && actx.state === 'suspended') { actx.resume(); }
+  }
+  function volMul(v){ return v <= 0 ? 0 : (v >= 4 ? 1 : v * 0.25); }
+  function tone(freq, dur, type, vol, delay, slideTo){
+    if (muted || !actx) return;
+    var t = actx.currentTime + (delay || 0);
+    var o = actx.createOscillator(), g = actx.createGain();
+    o.type = type || 'square';
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) { o.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t + dur); }
+    var v = (vol || 0.15) * volMul(settings.sfxVol);
+    if (v <= 0) return;
+    g.gain.setValueAtTime(v, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(actx.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  function toneAt(freq, t, dur, type, vol){
+    if (muted || !actx) return;
+    var o = actx.createOscillator(), g = actx.createGain();
+    o.type = type || 'square';
+    o.frequency.setValueAtTime(freq, t);
+    var v = vol * volMul(settings.musicVol);
+    if (v <= 0) return;
+    g.gain.setValueAtTime(v, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(actx.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  function midiFreq(m){ return 440 * Math.pow(2, (m - 69) / 12); }
+  function sfxJump(){ tone(300, 0.18, 'square', 0.12, 0, 620); }
+  function sfxCoin(combo){ var f = 990 * (1 + Math.min(combo || 1, 8) * 0.05); tone(f, 0.09, 'square', 0.12); tone(f * 1.33, 0.13, 'square', 0.12, 0.09); }
+  function sfxStomp(){ tone(150, 0.16, 'triangle', 0.2, 0, 55); }
+  function sfxCrumble(){ tone(200, 0.16, 'triangle', 0.18, 0, 70); }
+  function sfxCombo(){ tone(880, 0.1, 'square', 0.14); tone(1174, 0.14, 'square', 0.12, 0.08); }
+  function sfxLand(imp){ var v = imp > 8 ? 0.2 : 0.12; var f = imp > 8 ? 120 : 160; tone(f, 0.1, 'triangle', v, 0, f * 0.5); }
+  function sfxWarn(){ tone(587, 0.07, 'sawtooth', 0.1); tone(587, 0.07, 'sawtooth', 0.1, 0.1); }
+  function comboFx(c, x, y){ if (c > 0 && c % 5 === 0) { var hot = c >= 20; spawnFloat(x, y - 20, tr('連擊') + ' x' + c + '!', hot ? '#ff7a3c' : '#ffd700'); spawnParticles(x, y, hot ? 16 : 10, 'sparkle'); sfxCombo(); } }
+  function sfxSpring(){ tone(220, 0.2, 'square', 0.14, 0, 880); }
+  function sfxCheckpoint(){ tone(660, 0.12, 'square', 0.12); tone(880, 0.16, 'square', 0.12, 0.1); }
+  function sfxHurt(){ tone(420, 0.28, 'sawtooth', 0.16, 0, 110); }
+  function sfxWin(){ tone(523, 0.12, 'square', 0.13); tone(659, 0.12, 'square', 0.13, 0.12); tone(784, 0.12, 'square', 0.13, 0.24); tone(1047, 0.22, 'square', 0.13, 0.36); }
+  function sfxPowerup(){ tone(520, 0.12, 'square', 0.14, 0, 1040); tone(1040, 0.16, 'square', 0.12, 0.1); }
+  function sfxAch(){ tone(660, 0.1, 'square', 0.12); tone(880, 0.1, 'square', 0.12, 0.1); tone(1320, 0.18, 'square', 0.12, 0.2); }
+  function sfxBossHit(){ tone(180, 0.2, 'sawtooth', 0.2, 0, 90); }
+  function sfxBossDie(){ tone(120, 0.3, 'sawtooth', 0.22, 0, 60); tone(240, 0.2, 'square', 0.16, 0.15, 480); }
+  function sfxClick(){ tone(440, 0.06, 'square', 0.08); }
+  function sfxWarp(){ tone(600, 0.15, 'square', 0.13, 0, 200); tone(300, 0.12, 'triangle', 0.09, 0.1, 600); }
+
+  // ---- 音樂排程器(主題循環琶音 + 低音)----
+  var MUSIC = {
+    grass: { mel:[72,76,79,84,79,76,72,74,71,74,76,79,76,74,72,0], bass:[48,55,48,55,45,52,45,52,43,50,43,50,48,55,48,52], step:0.22, wave:'square' },
+    cave: { mel:[69,72,76,79,76,72,69,67,64,67,69,72,69,67,64,0], bass:[45,52,45,52,43,50,43,50,40,47,40,47,45,52,45,48], step:0.3, wave:'triangle' },
+    lava: { mel:[72,75,79,82,79,75,72,70,67,70,72,75,72,70,67,0], bass:[48,55,48,55,46,53,46,53,44,51,44,51,48,55,48,51], step:0.18, wave:'square' },
+    boss: { mel:[70,73,76,79,76,73,70,68,65,68,70,73,70,68,65,0], bass:[44,51,44,51,42,49,42,49,41,48,41,48,44,51,44,47], step:0.16, wave:'sawtooth' }
+  };
+  var musicMode = 'grass', musicTimer = null, nextNoteTime = 0, melIdx = 0, bassIdx = 0;
+  function scheduleMusic(){
+    if (!actx || muted || state !== 'play') { return; }
+    var pat = MUSIC[musicMode] || MUSIC.grass;
+    var ahead = actx.currentTime + 0.35;
+    while (nextNoteTime < ahead) {
+      if (nextNoteTime < actx.currentTime) { nextNoteTime = actx.currentTime; }
+      var m = pat.mel[melIdx % pat.mel.length];
+      var b = pat.bass[bassIdx % pat.bass.length];
+      if (m) toneAt(midiFreq(m), nextNoteTime, 0.2, pat.wave, 0.045);
+      if (b) toneAt(midiFreq(b), nextNoteTime, 0.24, 'triangle', 0.06);
+      nextNoteTime += pat.step;
+      melIdx++; bassIdx++;
+    }
+  }
+  function musicStart(forceMode){
+    ensureAudio();
+    if (muted || !actx || volMul(settings.musicVol) <= 0) { musicStop(); return; }
+    if (musicTimer) return;
+    musicMode = forceMode || (theme === 'cave' ? 'cave' : (theme === 'lava' ? 'lava' : 'grass'));
+    nextNoteTime = actx.currentTime + 0.1;
+    melIdx = 0; bassIdx = 0;
+    musicTimer = setInterval(scheduleMusic, 100);
+  }
+  function setMusicMode(mode){ musicMode = mode; if (musicTimer) { musicStop(); if (state === 'play') musicStart(mode); } }
+  function musicStop(){ if (musicTimer) { clearInterval(musicTimer); musicTimer = null; } }
+  function toggleMute(){
+    muted = !muted; saveMute();
+    if (muted) { musicStop(); } else { if (state === 'play') musicStart(); }
+    updateHUD();
+  }
+
+  // ---- 小工具 ----
+  function rects(a, b){ return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
+  function camTargetOf(x){ return x + PLAYER_W / 2 - W * 0.42; }
+  function clampCam(v){ return clamp(v, 0, Math.max(0, worldWidth - W)); }
+  function wrap(v, m){ return ((v % m) + m) % m; }
+  function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
+  var PARTICLE_COLORS = { puff:'#ffffff', dust:'#c9b08a', sparkle:'#ffe08a', poof:'#b57ce8', hurt:'#ff8a95', spring:'#ffd24a', star:'#ffd700', lava:'#ff7a3c', boss:'#c23d4e', splash:'#8ad6ff' };
+  var pool = [];
+  var particleCap = 140;
+  function tuneParticleCap(){
+    if (fpsVal <= 0) return;
+    if (fpsVal < 50) { particleCap = Math.max(40, Math.min(140, Math.round(140 * fpsVal / 55))); }
+    else if (fpsVal >= 58) { particleCap = Math.min(140, particleCap + 10); }
+  }
+  function spawnParticles(x, y, n, kind){
+    if (reducedMotion) n = Math.ceil(n / 2);
+    for (var i = 0; i < n; i++) {
+      if (particles.length >= particleCap) break;
+      var pa = pool.length ? pool.pop() : {};
+      pa.x = x; pa.y = y; pa.vx = (Math.random() - 0.5) * 3.2; pa.vy = -Math.random() * 2.2 - 0.4; pa.life = 16 + Math.random() * 14; pa.r = 2 + Math.random() * 3; pa.color = PARTICLE_COLORS[kind];
+      particles.push(pa);
+    }
+  }
+  function addShake(mag){ if (!settings.shake || reducedMotion) return; shakeMag = Math.max(shakeMag, mag); shakeT = 14; }
+  function hitStop(f){ hitStopT = Math.max(hitStopT, f); }
+  function buzz(ms){ if (typeof navigator !== 'undefined' && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) {} } }
+  function spawnFloat(x, y, txt, color, life){ var lf = life || 46; floaters.push({ x:x, y:y, txt:txt, life:lf, life0:lf, color:color || '#ffe08a' }); if (floaters.length > 24) floaters.shift(); }
+
+
+  // ---- 關卡資料 ----
+  var LEVELS = [
+    {
+      name: '草原', theme: 'grass', width: 3400, spawnX: 60, spawnY: 386,
+      platforms: [
+        {x:0,   y:430, w:520, h:50, ground:true},
+        {x:560, y:392, w:150, h:22},
+        {x:760, y:340, w:130, h:22},
+        {x:940, y:300, w:120, h:22},
+        {x:1120,y:360, w:160, h:22},
+        {x:1240,y:250, w:100, h:22},
+        {x:1200,y:150, w:140, h:18, crumble:true},
+        {x:690,y:230, w:120, h:18, crumble:true},
+        {x:1340,y:430, w:260, h:50, ground:true, conveyor:2.5},
+        {x:1460,y:200, w:140, h:22},
+        {x:1660,y:370, w:140, h:22},
+        {x:1860,y:320, w:130, h:22},
+        {x:2050,y:270, w:150, h:22},
+        {x:2260,y:330, w:170, h:22},
+        {x:2480,y:430, w:420, h:50, ground:true},
+        {x:2680,y:320, w:110, h:22},
+        {x:2960,y:370, w:150, h:22},
+        {x:3170,y:320, w:200, h:22},
+        {x:1760,y:402, w:110, h:18, bounce:true},
+        {x:2620,y:390, w:110, h:18, bounce:true},
+        {x:1180,y:180, w:110, h:18, blink:true},
+        {x:2700,y:250, w:110, h:18, blink:true}
+      ],
+      coins: [
+        {x:600,y:350},{x:640,y:350},{x:810,y:300},{x:990,y:258},
+        {x:680,y:300,bonus:true},{x:860,y:260,bonus:true},
+        {x:1180,y:320},{x:1140,y:222,bonus:true},{x:1420,y:390},{x:1500,y:170},{x:1540,y:170},{x:1580,y:170},
+        {x:1720,y:330},{x:1910,y:280},{x:2110,y:230},{x:2320,y:290},
+        {x:2560,y:390},{x:2620,y:390},{x:2755,y:210,bonus:true},{x:3010,y:330},{x:3230,y:280}
+      ],
+      enemies: [
+        {type:'walker', x:800,  y:314, w:34, h:26, x1:760,  x2:890,  dir:1},
+        {type:'walker', x:1400, y:404, w:34, h:26, x1:1340, x2:1600, dir:1},
+        {type:'hopper', x:2080, y:244, w:32, h:26, x1:2050, x2:2118, dir:1, timer:0},
+        {type:'flyer', x:1700, y:240, w:36, h:24, x1:1620, x2:2020, dir:1, phase:0, amp:18},
+        {type:'charger', x:2560, y:402, w:38, h:28, x1:2500, x2:2880, dir:1},
+        {type:'walker', x:2300, y:304, w:34, h:26, x1:2260, x2:2430, dir:1}
+      ],
+      springs: [ {x:1500, y:406, w:44, h:24} ],
+      movers: [
+        {axis:'x', x:150, y:330, w:90, h:18, min:120, max:430, speed:1.2, dir:1},
+        {axis:'y', x:2830, y:350, w:80, h:18, min:290, max:390, speed:1.0, dir:1}
+      ],
+      items: [ {x:1200, y:330, type:'shield'}, {x:1600, y:280, type:'slow'}, {x:1800, y:320, type:'jump'}, {x:2400, y:300, type:'speed'}, {x:2050, y:240, type:'magnet'}, {x:2960, y:340, type:'star'}, {x:3200, y:280, type:'gravity'}, {x:2650, y:300, type:'freeze'} ],
+      spikes: [],
+      checkpoints: [ {x:1360, y:360, w:16, h:70}, {x:2520, y:360, w:16, h:70} ],
+      goal: {x:3300, y:256, w:18, h:64},
+      pipes: [ {x:460, y:374, w:44, h:56} ],
+      water: [ {x:1345, y:390, w:250, h:40} ],
+      wind: [ {x:1660, y:240, w:600, h:170, power:1.0} ],
+      underground: {
+        width: 1400, spawnX: 80, spawnY: 386, theme: 'under',
+        exitX: 180, exitY: 386,
+        exitPipe: {x:1300, y:374, w:44, h:56},
+        platforms: [
+          {x:0, y:430, w:1400, h:50, ground:true},
+          {x:340, y:330, w:120, h:22},
+          {x:760, y:300, w:120, h:22},
+          {x:1080, y:350, w:110, h:22}
+        ],
+        coins: [
+          {x:400, y:290}, {x:820, y:260}, {x:1130, y:310},
+          {x:220, y:390}, {x:560, y:390}, {x:940, y:390}
+        ],
+        enemies: [ {type:'walker', x:650, y:404, w:34, h:26, x1:450, x2:850, dir:1} ],
+        spikes: [ {x:500, y:412, w:60, h:18} ]
+      }
+    },
+    {
+      name: '洞窟', theme: 'cave', width: 3600, spawnX: 60, spawnY: 386,
+      platforms: [
+        {x:0,    y:430, w:420, h:50, ground:true},
+        {x:450,  y:390, w:150, h:22},
+        {x:660,  y:330, w:120, h:22},
+        {x:600,  y:200, w:120, h:18, crumble:true},
+        {x:1440, y:215, w:120, h:18, crumble:true},
+        {x:840,  y:380, w:140, h:22},
+        {x:1040, y:430, w:300, h:50, ground:true},
+        {x:1450, y:300, w:100, h:22},
+        {x:1700, y:320, w:120, h:22},
+        {x:1880, y:260, w:120, h:22},
+        {x:1960, y:430, w:360, h:50, ground:true},
+        {x:2040, y:190, w:140, h:22},
+        {x:2360, y:350, w:140, h:22},
+        {x:2720, y:300, w:140, h:22},
+        {x:2920, y:360, w:150, h:22},
+        {x:3120, y:430, w:480, h:50, ground:true}
+      ],
+      coins: [
+        {x:520,y:340},{x:700,y:290},{x:880,y:340},{x:940,y:340},
+        {x:560,y:240,bonus:true},{x:740,y:230,bonus:true},
+        {x:1100,y:390},{x:1250,y:390},
+        {x:1450,y:300},{x:1480,y:250,bonus:true},{x:1550,y:300},
+        {x:1740,y:280},{x:1920,y:220},
+        {x:1985,y:405},{x:2045,y:405},{x:2200,y:405},
+        {x:2080,y:150},{x:2120,y:150},{x:2160,y:150},
+        {x:2400,y:310},{x:2460,y:310},{x:2760,y:260},{x:2820,y:260},{x:2960,y:320},{x:3000,y:280,bonus:true},{x:3300,y:390}
+      ],
+      enemies: [
+        {type:'walker', x:1150, y:404, w:34, h:26, x1:1040, x2:1340, dir:1},
+        {type:'hopper', x:1720, y:294, w:32, h:26, x1:1700, x2:1788, dir:1, timer:0},
+        {type:'spiker', x:3260, y:400, w:30, h:30},
+        {type:'flyer', x:1750, y:220, w:36, h:24, x1:1660, x2:2330, dir:1, phase:2, amp:16},
+        {type:'charger', x:3200, y:402, w:38, h:28, x1:3140, x2:3580, dir:1},
+        {type:'walker', x:3350, y:404, w:34, h:26, x1:3120, x2:3560, dir:1}
+      ],
+      springs: [ {x:360, y:406, w:44, h:24}, {x:2100, y:406, w:44, h:24} ],
+      movers: [
+        {axis:'x', x:1400, y:350, w:100, h:18, min:1400, max:1650, speed:1.4, dir:1},
+        {axis:'y', x:2560, y:340, w:100, h:18, min:300,  max:380,  speed:1.2, dir:1}
+      ],
+      items: [ {x:660, y:300, type:'shield'}, {x:1200, y:280, type:'slow'}, {x:1880, y:230, type:'magnet'}, {x:2200, y:260, type:'jump'}, {x:2720, y:270, type:'star'}, {x:3100, y:250, type:'gravity'}, {x:1500, y:290, type:'speed'}, {x:2450, y:260, type:'freeze'} ],
+      spikes: [ {x:240, y:412, w:80, h:18}, {x:1180, y:412, w:60, h:18} ],
+      checkpoints: [ {x:1060, y:360, w:16, h:70}, {x:2180, y:360, w:16, h:70}, {x:3200, y:360, w:16, h:70} ],
+      goal: {x:3480, y:366, w:18, h:64},
+      pipes: [ {x:2260, y:374, w:44, h:56} ],
+      water: [ {x:1965, y:390, w:280, h:40} ],
+      underground: {
+        width: 1400, spawnX: 80, spawnY: 386, theme: 'under',
+        exitX: 1990, exitY: 386,
+        exitPipe: {x:1300, y:374, w:44, h:56},
+        platforms: [
+          {x:0, y:430, w:1400, h:50, ground:true},
+          {x:340, y:330, w:120, h:22},
+          {x:760, y:300, w:120, h:22},
+          {x:1080, y:350, w:110, h:22}
+        ],
+        coins: [
+          {x:400, y:290}, {x:820, y:260}, {x:1130, y:310},
+          {x:220, y:390}, {x:560, y:390}, {x:940, y:390}
+        ],
+        enemies: [ {type:'walker', x:900, y:404, w:34, h:26, x1:700, x2:1100, dir:1} ],
+        spikes: [ {x:400, y:412, w:60, h:18}, {x:1000, y:412, w:60, h:18} ]
+      }
+    },
+    {
+      name: '天空', theme: 'sky', width: 3800, spawnX: 60, spawnY: 356,
+      platforms: [
+        {x:0,    y:400, w:300, h:50, ground:true},
+        {x:360,  y:350, w:110, h:22},
+        {x:530,  y:300, w:110, h:22},
+        {x:420,  y:215, w:120, h:18, crumble:true},
+        {x:750,  y:290, w:120, h:18, crumble:true},
+        {x:680,  y:330, w:90,  h:22},
+        {x:960,  y:220, w:120, h:22},
+        {x:1140, y:280, w:130, h:22},
+        {x:1330, y:340, w:140, h:22},
+        {x:1520, y:400, w:260, h:50, ground:true},
+        {x:1640, y:160, w:140, h:22},
+        {x:1830, y:320, w:120, h:22},
+        {x:2160, y:220, w:130, h:22},
+        {x:2350, y:280, w:130, h:22},
+        {x:2540, y:340, w:140, h:22},
+        {x:2740, y:400, w:300, h:50, ground:true}
+      ],
+      coins: [
+        {x:400,y:310},{x:560,y:260},{x:710,y:280,bonus:true},{x:760,y:200},{x:850,y:200},
+        {x:440,y:270,bonus:true},{x:610,y:230,bonus:true},
+        {x:1000,y:180},{x:1180,y:240},{x:1370,y:300},{x:1420,y:280,bonus:true},{x:1560,y:360},{x:1680,y:360},
+        {x:1570,y:405},{x:1630,y:405},{x:1700,y:405},
+        {x:1680,y:120},{x:1720,y:120},{x:1760,y:120},
+        {x:1870,y:280},{x:2200,y:180},{x:2400,y:240},{x:2580,y:300},{x:2640,y:300},
+        {x:2900,y:360},{x:2980,y:360}
+      ],
+      enemies: [
+        {type:'hopper', x:1160, y:254, w:32, h:26, x1:1140, x2:1238, dir:1, timer:0},
+        {type:'walker', x:1600, y:374, w:34, h:26, x1:1520, x2:1746, dir:1},
+        {type:'flyer', x:800, y:200, w:36, h:24, x1:640, x2:1080, dir:1, phase:1, amp:20},
+        {type:'flyer', x:2200, y:180, w:36, h:24, x1:2100, x2:2620, dir:-1, phase:3, amp:22},
+        {type:'spiker', x:2400, y:250, w:30, h:30},
+        {type:'spiker', x:2980, y:370, w:30, h:30},
+        {type:'charger', x:2820, y:372, w:38, h:28, x1:2760, x2:2940, dir:1},
+        {type:'hopper', x:2850, y:374, w:32, h:26, x1:2740, x2:3020, dir:1, timer:0}
+      ],
+      springs: [ {x:200, y:376, w:44, h:24}, {x:1700, y:376, w:44, h:24} ],
+      movers: [
+        {axis:'x', x:700,  y:250, w:90, h:16, min:700,  max:900,  speed:1.5, dir:1},
+        {axis:'y', x:2010, y:285, w:90, h:16, min:240,  max:330,  speed:1.3, dir:1}
+      ],
+      items: [ {x:530, y:270, type:'shield'}, {x:1100, y:220, type:'slow'}, {x:1640, y:130, type:'magnet'}, {x:2000, y:200, type:'jump'}, {x:2350, y:250, type:'star'}, {x:2800, y:220, type:'gravity'}, {x:900, y:240, type:'speed'}, {x:2550, y:235, type:'freeze'} ],
+      spikes: [],
+      checkpoints: [ {x:1540, y:330, w:16, h:70}, {x:2560, y:270, w:16, h:70}, {x:2820, y:330, w:16, h:70} ],
+      goal: {x:2960, y:336, w:18, h:64},
+      pipes: [ {x:120, y:344, w:44, h:56} ],
+      water: [ {x:1550, y:390, w:200, h:40} ],
+      underground: {
+        width: 1400, spawnX: 80, spawnY: 386, theme: 'under',
+        exitX: 260, exitY: 356,
+        exitPipe: {x:1300, y:374, w:44, h:56},
+        platforms: [
+          {x:0, y:430, w:1400, h:50, ground:true},
+          {x:340, y:330, w:120, h:22},
+          {x:760, y:300, w:120, h:22},
+          {x:1080, y:350, w:110, h:22}
+        ],
+        coins: [
+          {x:400, y:290}, {x:820, y:260}, {x:1130, y:310},
+          {x:220, y:390}, {x:560, y:390}, {x:940, y:390}
+        ],
+        enemies: [ {type:'hopper', x:700, y:404, w:32, h:26, x1:600, x2:900, dir:1, timer:0} ],
+        spikes: [ {x:500, y:412, w:60, h:18} ]
+      }
+    },
+    {
+      name: '冰原', theme: 'ice', width: 3800, spawnX: 60, spawnY: 386,
+      platforms: [
+        {x:0,    y:430, w:520,  h:50, ground:true},
+        {x:560,  y:392, w:150,  h:22},
+        {x:760,  y:340, w:130,  h:22},
+        {x:690,  y:230, w:120,  h:18, crumble:true},
+        {x:1350, y:155, w:120, h:18, crumble:true},
+        {x:940,  y:290, w:120,  h:22},
+        {x:1120, y:360, w:160,  h:22},
+        {x:1340, y:430, w:260,  h:50, ground:true},
+        {x:1460, y:210, w:140,  h:22},
+        {x:1660, y:370, w:140,  h:22},
+        {x:1860, y:320, w:130,  h:22},
+        {x:2050, y:260, w:150,  h:22},
+        {x:2260, y:330, w:170,  h:22},
+        {x:2480, y:430, w:420,  h:50, ground:true},
+        {x:2680, y:320, w:110,  h:22},
+        {x:2900, y:370, w:150,  h:22},
+        {x:3120, y:300, w:140,  h:22},
+        {x:3320, y:360, w:150,  h:22},
+        {x:3500, y:430, w:300,  h:50, ground:true}
+      ],
+      coins: [
+        {x:600,y:350},{x:640,y:350},{x:810,y:300},{x:990,y:250},{x:1180,y:320},
+        {x:680,y:300,bonus:true},{x:860,y:260,bonus:true},
+        {x:1420,y:390},{x:1500,y:170,bonus:true},{x:1540,y:170},{x:1720,y:330},{x:1910,y:280},
+        {x:2110,y:220},{x:2320,y:290},{x:2390,y:290},{x:2560,y:390},{x:2620,y:390},{x:2720,y:270,bonus:true},
+        {x:2950,y:330},{x:3170,y:260},{x:3370,y:320},{x:3430,y:320},{x:3580,y:390},
+        {x:105,y:410},{x:165,y:410},{x:225,y:410}
+      ],
+      enemies: [
+        {type:'walker', x:800, y:314, w:34, h:26, x1:760, x2:890, dir:1},
+        {type:'walker', x:1400, y:404, w:34, h:26, x1:1340, x2:1600, dir:1},
+        {type:'hopper', x:1700, y:344, w:32, h:26, x1:1660, x2:1800, dir:1, timer:0},
+        {type:'flyer', x:1900, y:270, w:36, h:24, x1:1850, x2:2250, dir:1, phase:1, amp:16},
+        {type:'charger', x:2560, y:402, w:38, h:28, x1:2480, x2:2900, dir:1},
+        {type:'spiker', x:2740, y:400, w:30, h:30},
+        {type:'walker', x:3150, y:274, w:34, h:26, x1:3120, x2:3260, dir:1}
+      ],
+      springs: [ {x:240, y:406, w:44, h:24}, {x:1420, y:406, w:44, h:24} ],
+      movers: [
+        {axis:'y', x:2540, y:300, w:90, h:16, min:280, max:360, speed:1.2, dir:1}
+      ],
+      items: [ {x:1180, y:310, type:'shield'}, {x:1700, y:260, type:'slow'}, {x:2320, y:280, type:'magnet'}, {x:2800, y:240, type:'jump'}, {x:3170, y:250, type:'star'}, {x:3500, y:230, type:'gravity'}, {x:1400, y:280, type:'speed'}, {x:3350, y:240, type:'freeze'} ],
+      spikes: [],
+      checkpoints: [ {x:1380, y:360, w:16, h:70}, {x:2520, y:360, w:16, h:70}, {x:3540, y:360, w:16, h:70} ],
+      goal: {x:3680, y:366, w:18, h:64},
+      pipes: [ {x:380, y:374, w:44, h:56} ],
+      water: [ {x:100, y:390, w:130, h:40} ],
+      underground: {
+        width: 1400, spawnX: 80, spawnY: 386, theme: 'under',
+        exitX: 120, exitY: 386,
+        exitPipe: {x:1300, y:374, w:44, h:56},
+        platforms: [
+          {x:0, y:430, w:1400, h:50, ground:true},
+          {x:340, y:330, w:120, h:22},
+          {x:760, y:300, w:120, h:22},
+          {x:1080, y:350, w:110, h:22}
+        ],
+        coins: [
+          {x:400, y:290}, {x:820, y:260}, {x:1130, y:310},
+          {x:220, y:390}, {x:560, y:390}, {x:940, y:390}
+        ],
+        enemies: [ {type:'walker', x:600, y:404, w:34, h:26, x1:450, x2:750, dir:1}, {type:'flyer', x:900, y:300, w:36, h:24, x1:800, x2:1100, dir:1, phase:1, amp:16} ],
+        spikes: [ {x:500, y:412, w:60, h:18} ]
+      }
+    },
+    {
+      name: '大漠', theme: 'desert', width: 3800, spawnX: 60, spawnY: 386,
+      platforms: [
+        {x:0,    y:430, w:520,  h:50, ground:true},
+        {x:560,  y:392, w:150,  h:22},
+        {x:780,  y:340, w:130,  h:22},
+        {x:690,  y:245, w:120,  h:18, crumble:true},
+        {x:1410, y:155, w:120, h:18, crumble:true},
+        {x:880,  y:290, w:220,  h:22},
+        {x:1150, y:360, w:160,  h:22},
+        {x:1340, y:430, w:260,  h:50, ground:true},
+        {x:1500, y:210, w:140,  h:22},
+        {x:1600, y:430, w:130,  h:18},
+        {x:1700, y:370, w:140,  h:22},
+        {x:1900, y:320, w:130,  h:22},
+        {x:2080, y:260, w:150,  h:22},
+        {x:2280, y:330, w:170,  h:22},
+        {x:2480, y:430, w:420,  h:50, ground:true},
+        {x:2660, y:310, w:110,  h:22},
+        {x:2880, y:360, w:150,  h:22},
+        {x:3100, y:290, w:140,  h:22},
+        {x:3300, y:350, w:150,  h:22},
+        {x:3500, y:430, w:300,  h:50, ground:true}
+      ],
+      coins: [
+        {x:600,y:350},{x:660,y:350},{x:830,y:300},{x:1020,y:250},{x:1230,y:310},
+        {x:700,y:300,bonus:true},{x:880,y:260,bonus:true},
+        {x:1440,y:390},{x:1560,y:170,bonus:true},{x:1600,y:170},{x:1658,y:390},{x:1970,y:270},
+        {x:2150,y:220},{x:2380,y:310},{x:2410,y:290},{x:2560,y:390},{x:2620,y:390},{x:2710,y:270,bonus:true},
+        {x:2940,y:320},{x:3170,y:250},{x:3360,y:310},{x:3410,y:310},{x:3580,y:390},
+        {x:185,y:410},{x:360,y:410},{x:480,y:410}
+      ],
+      enemies: [
+        {type:'walker', x:820, y:314, w:34, h:26, x1:780, x2:910, dir:1},
+        {type:'walker', x:1420, y:404, w:34, h:26, x1:1340, x2:1600, dir:1},
+        {type:'walker', x:3130, y:264, w:34, h:26, x1:3100, x2:3240, dir:1},
+        {type:'hopper', x:1740, y:344, w:32, h:26, x1:1700, x2:1840, dir:1, timer:0},
+        {type:'flyer', x:1950, y:270, w:36, h:24, x1:1900, x2:2280, dir:1, phase:2, amp:16},
+        {type:'charger', x:2560, y:402, w:38, h:28, x1:2480, x2:2900, dir:1},
+        {type:'spiker', x:2780, y:400, w:30, h:30}
+      ],
+      springs: [ {x:400, y:406, w:44, h:24}, {x:1450, y:406, w:44, h:24} ],
+      movers: [
+        {axis:'y', x:2540, y:300, w:90, h:16, min:280, max:360, speed:1.2, dir:1}
+      ],
+      items: [ {x:1200, y:310, type:'shield'}, {x:1750, y:250, type:'slow'}, {x:2330, y:290, type:'magnet'}, {x:2780, y:240, type:'jump'}, {x:3140, y:260, type:'star'}, {x:3450, y:240, type:'gravity'}, {x:1450, y:270, type:'speed'}, {x:3300, y:250, type:'freeze'} ],
+      spikes: [ {x:260, y:412, w:80, h:18}, {x:3590, y:412, w:80, h:18} ],
+      checkpoints: [ {x:1380, y:360, w:16, h:70}, {x:2520, y:360, w:16, h:70}, {x:3540, y:360, w:16, h:70} ],
+      goal: {x:3680, y:366, w:18, h:64},
+      pipes: [ {x:120, y:374, w:44, h:56} ],
+      water: [ {x:165, y:390, w:335, h:40} ],
+      underground: {
+        width: 1400, spawnX: 80, spawnY: 386, theme: 'under',
+        exitX: 480, exitY: 386,
+        exitPipe: {x:1300, y:374, w:44, h:56},
+        platforms: [
+          {x:0, y:430, w:1400, h:50, ground:true},
+          {x:340, y:330, w:120, h:22},
+          {x:760, y:300, w:120, h:22},
+          {x:1080, y:350, w:110, h:22}
+        ],
+        coins: [
+          {x:400, y:290}, {x:820, y:260}, {x:1130, y:310},
+          {x:220, y:390}, {x:560, y:390}, {x:940, y:390}
+        ],
+        enemies: [ {type:'charger', x:800, y:402, w:38, h:28, x1:600, x2:1000, dir:1} ],
+        spikes: [ {x:400, y:412, w:60, h:18}, {x:1050, y:412, w:60, h:18} ]
+      }
+    },
+    {
+      name: '熔岩', theme: 'lava', width: 3950, spawnX: 60, spawnY: 386,
+      platforms: [
+        {x:0,    y:430, w:435,  h:50, ground:true},
+        {x:460,  y:386, w:60,   h:18},
+        {x:510,  y:320, w:120, h:18, crumble:true},
+        {x:900,  y:305, w:120, h:18, crumble:true},
+        {x:560,  y:430, w:240,  h:50, ground:true},
+        {x:840,  y:370, w:60,   h:18},
+        {x:960,  y:430, w:240,  h:50, ground:true},
+        {x:1240, y:360, w:60,   h:18},
+        {x:1360, y:430, w:240,  h:50, ground:true},
+        {x:1640, y:350, w:60,   h:18},
+        {x:1760, y:430, w:240,  h:50, ground:true},
+        {x:2040, y:360, w:60,   h:18},
+        {x:2160, y:430, w:240,  h:50, ground:true},
+        {x:2440, y:350, w:60,   h:18},
+        {x:2560, y:430, w:240,  h:50, ground:true},
+        {x:2840, y:360, w:60,   h:18},
+        {x:2960, y:430, w:990,  h:50, ground:true}
+      ],
+      lava: [
+        {x:420,  y:432, w:140, h:48},
+        {x:800,  y:432, w:160, h:48},
+        {x:1200, y:432, w:160, h:48},
+        {x:1600, y:432, w:160, h:48},
+        {x:2000, y:432, w:160, h:48},
+        {x:2400, y:432, w:160, h:48},
+        {x:2800, y:432, w:160, h:48}
+      ],
+      coins: [
+        {x:480,y:346},{x:620,y:390},{x:720,y:390},{x:860,y:330},
+        {x:500,y:300,bonus:true},{x:880,y:290,bonus:true},
+        {x:1020,y:390},{x:1120,y:390},{x:1260,y:320},{x:1420,y:390},{x:1540,y:390},
+        {x:1660,y:310},{x:1680,y:270,bonus:true},{x:1820,y:390},{x:1940,y:390},{x:2060,y:320},{x:2220,y:390},{x:2340,y:390},{x:2640,y:260,bonus:true},
+        {x:2460,y:310},{x:2620,y:390},{x:2740,y:390},{x:2860,y:320},{x:3050,y:390},{x:3200,y:390},
+        {x:3450,y:390},{x:3650,y:390},
+        {x:975,y:410},{x:1060,y:410},{x:1160,y:410}
+      ],
+      enemies: [
+        {type:'walker', x:600,  y:404, w:34, h:26, x1:560,  x2:780,  dir:1},
+        {type:'hopper', x:1400, y:404, w:32, h:26, x1:1360, x2:1568, dir:1, timer:0},
+        {type:'walker', x:1820, y:404, w:34, h:26, x1:1760, x2:1980, dir:1},
+        {type:'charger', x:2220, y:402, w:38, h:28, x1:2180, x2:2380, dir:1},
+        {type:'flyer', x:1800, y:300, w:36, h:24, x1:1740, x2:2420, dir:1, phase:1, amp:16},
+        {type:'spiker', x:2660, y:400, w:30, h:30},
+        {type:'walker', x:3100, y:404, w:34, h:26, x1:2960, x2:3400, dir:1}
+      ],
+      springs: [ {x:200, y:406, w:44, h:24}, {x:1420, y:406, w:44, h:24} ],
+      movers: [ {axis:'y', x:2620, y:330, w:90, h:16, min:300, max:380, speed:1.2, dir:1} ],
+      items: [ {x:1240, y:330, type:'shield'}, {x:1680, y:280, type:'slow'}, {x:2040, y:330, type:'magnet'}, {x:2480, y:280, type:'jump'}, {x:2840, y:330, type:'star'}, {x:3150, y:280, type:'gravity'}, {x:1500, y:300, type:'speed'}, {x:3000, y:305, type:'freeze'} ],
+      spikes: [],
+      checkpoints: [ {x:1380, y:360, w:16, h:70}, {x:2260, y:360, w:16, h:70}, {x:3000, y:360, w:16, h:70} ],
+      goal: {x:3860, y:366, w:18, h:64},
+      boss: {name:'熔岩巨像', x:3500, x1:2980, x2:3780, hp:3},
+      pipes: [ {x:300, y:374, w:44, h:56} ],
+      water: [ {x:970, y:390, w:220, h:40} ],
+      underground: {
+        width: 1400, spawnX: 80, spawnY: 386, theme: 'under',
+        exitX: 100, exitY: 386,
+        exitPipe: {x:1300, y:374, w:44, h:56},
+        platforms: [
+          {x:0, y:430, w:1400, h:50, ground:true},
+          {x:340, y:330, w:120, h:22},
+          {x:760, y:300, w:120, h:22},
+          {x:1080, y:350, w:110, h:22}
+        ],
+        coins: [
+          {x:400, y:290}, {x:820, y:260}, {x:1130, y:310},
+          {x:220, y:390}, {x:560, y:390}, {x:940, y:390}
+        ],
+        enemies: [ {type:'charger', x:700, y:402, w:38, h:28, x1:550, x2:950, dir:1}, {type:'hopper', x:1000, y:404, w:32, h:26, x1:950, x2:1150, dir:1, timer:0} ],
+        spikes: [ {x:450, y:412, w:60, h:18}, {x:1100, y:412, w:60, h:18} ]
+      }
+    },
+    {
+      name: '萌芽草原', theme: 'grass', width: 3300, spawnX: 60, spawnY: 386,
+      platforms: [{"x":0,"y":430,"w":300,"h":50,"ground":true},{"x":300,"y":430,"w":300,"h":50,"ground":true},{"x":600,"y":430,"w":300,"h":50,"ground":true},{"x":900,"y":430,"w":300,"h":50,"ground":true},{"x":1200,"y":430,"w":300,"h":50,"ground":true},{"x":1500,"y":430,"w":300,"h":50,"ground":true,"conveyor":1.6},{"x":1890,"y":430,"w":210,"h":50,"ground":true},{"x":2100,"y":430,"w":300,"h":50,"ground":true},{"x":2400,"y":430,"w":180,"h":50,"ground":true,"conveyor":2.2},{"x":2700,"y":430,"w":300,"h":50,"ground":true},{"x":3000,"y":430,"w":300,"h":50,"ground":true},{"x":300,"y":260,"w":140,"h":22},{"x":700,"y":320,"w":140,"h":22},{"x":1100,"y":380,"w":140,"h":22},{"x":1500,"y":240,"w":140,"h":22},{"x":1900,"y":300,"w":140,"h":22},{"x":2300,"y":360,"w":140,"h":22},{"x":2700,"y":280,"w":140,"h":22},{"x":3100,"y":340,"w":60,"h":22},{"x":500,"y":330,"w":120,"h":18,"crumble":true},{"x":900,"y":330,"w":120,"h":18,"crumble":true},{"x":1300,"y":330,"w":120,"h":18,"crumble":true}],
+      coins: [{"x":355,"y":232},{"x":755,"y":292},{"x":1155,"y":352},{"x":1555,"y":212},{"x":1955,"y":272},{"x":2355,"y":332},{"x":2755,"y":252},{"x":3155,"y":312},{"x":555,"y":300,"bonus":true},{"x":955,"y":300,"bonus":true},{"x":1355,"y":300,"bonus":true},{"x":180,"y":405},{"x":660,"y":405},{"x":1140,"y":405},{"x":1620,"y":405},{"x":2100,"y":405},{"x":2620,"y":346}],
+      enemies: [{"type":"walker","x":500,"y":404,"w":34,"h":26,"x1":420,"x2":620,"dir":1},{"type":"hopper","x":1020,"y":404,"w":32,"h":26,"x1":940,"x2":1140,"dir":1,"timer":0},{"type":"flyer","x":1540,"y":300,"w":36,"h":24,"x1":1440,"x2":1760,"dir":1,"phase":1,"amp":16}],
+      springs: [{"x":200,"y":406,"w":44,"h":24},{"x":1400,"y":406,"w":44,"h":24}],
+      movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
+      items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
+      spikes: [],
+      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      goal: {"x":3100,"y":366,"w":18,"h":64}
+    },
+    {
+      name: '幽暗洞窟', theme: 'cave', width: 3370, spawnX: 60, spawnY: 386,
+      platforms: [{"x":0,"y":430,"w":300,"h":50,"ground":true},{"x":300,"y":430,"w":300,"h":50,"ground":true},{"x":600,"y":430,"w":300,"h":50,"ground":true},{"x":900,"y":430,"w":300,"h":50,"ground":true},{"x":1200,"y":430,"w":300,"h":50,"ground":true},{"x":1500,"y":430,"w":300,"h":50,"ground":true},{"x":1800,"y":430,"w":300,"h":50,"ground":true},{"x":2100,"y":430,"w":300,"h":50,"ground":true},{"x":2400,"y":430,"w":300,"h":50,"ground":true},{"x":2700,"y":430,"w":300,"h":50,"ground":true},{"x":3000,"y":430,"w":300,"h":50,"ground":true},{"x":3300,"y":430,"w":70,"h":50,"ground":true},{"x":300,"y":260,"w":140,"h":22},{"x":700,"y":320,"w":140,"h":22},{"x":1100,"y":380,"w":140,"h":22},{"x":1500,"y":240,"w":140,"h":22},{"x":1900,"y":300,"w":140,"h":22},{"x":2300,"y":360,"w":140,"h":22},{"x":2700,"y":280,"w":140,"h":22},{"x":3100,"y":340,"w":140,"h":22},{"x":500,"y":330,"w":120,"h":18,"crumble":true},{"x":900,"y":330,"w":120,"h":18,"crumble":true},{"x":1300,"y":330,"w":120,"h":18,"crumble":true}],
+      coins: [{"x":355,"y":232},{"x":755,"y":292},{"x":1155,"y":352},{"x":1555,"y":212},{"x":1955,"y":272},{"x":2355,"y":332},{"x":2755,"y":252},{"x":3155,"y":312},{"x":555,"y":300,"bonus":true},{"x":955,"y":300,"bonus":true},{"x":1355,"y":300,"bonus":true},{"x":180,"y":405},{"x":660,"y":405},{"x":1140,"y":405},{"x":1620,"y":405},{"x":2100,"y":405},{"x":2580,"y":405}],
+      enemies: [{"type":"walker","x":500,"y":404,"w":34,"h":26,"x1":420,"x2":620,"dir":1},{"type":"hopper","x":1020,"y":404,"w":32,"h":26,"x1":940,"x2":1140,"dir":1,"timer":0},{"type":"flyer","x":1540,"y":300,"w":36,"h":24,"x1":1440,"x2":1760,"dir":1,"phase":1,"amp":16}],
+      springs: [{"x":200,"y":406,"w":44,"h":24},{"x":1400,"y":406,"w":44,"h":24}],
+      movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
+      items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
+      spikes: [],
+      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      goal: {"x":3170,"y":366,"w":18,"h":64}
+    },
+    {
+      name: '雲上棧道', theme: 'sky', width: 3440, spawnX: 60, spawnY: 386,
+      platforms: [{"x":0,"y":430,"w":300,"h":50,"ground":true},{"x":300,"y":430,"w":300,"h":50,"ground":true},{"x":600,"y":430,"w":300,"h":50,"ground":true},{"x":900,"y":430,"w":300,"h":50,"ground":true},{"x":1200,"y":430,"w":300,"h":50,"ground":true},{"x":1500,"y":430,"w":300,"h":50,"ground":true},{"x":1800,"y":430,"w":300,"h":50,"ground":true},{"x":2100,"y":430,"w":300,"h":50,"ground":true},{"x":2400,"y":430,"w":300,"h":50,"ground":true},{"x":2700,"y":430,"w":300,"h":50,"ground":true},{"x":3000,"y":430,"w":300,"h":50,"ground":true},{"x":3300,"y":430,"w":140,"h":50,"ground":true},{"x":300,"y":260,"w":140,"h":22},{"x":700,"y":320,"w":140,"h":22},{"x":1100,"y":380,"w":140,"h":22},{"x":1500,"y":240,"w":140,"h":22},{"x":1900,"y":300,"w":140,"h":22},{"x":2300,"y":360,"w":140,"h":22},{"x":2700,"y":280,"w":140,"h":22},{"x":3100,"y":340,"w":140,"h":22},{"x":500,"y":330,"w":120,"h":18,"crumble":true},{"x":900,"y":330,"w":120,"h":18,"crumble":true},{"x":1300,"y":330,"w":120,"h":18,"crumble":true}],
+      coins: [{"x":355,"y":232},{"x":755,"y":292},{"x":1155,"y":352},{"x":1555,"y":212},{"x":1955,"y":272},{"x":2355,"y":332},{"x":2755,"y":252},{"x":3155,"y":312},{"x":555,"y":300,"bonus":true},{"x":955,"y":300,"bonus":true},{"x":1355,"y":300,"bonus":true},{"x":180,"y":405},{"x":660,"y":405},{"x":1140,"y":405},{"x":1620,"y":405},{"x":2100,"y":405},{"x":2580,"y":405}],
+      enemies: [{"type":"walker","x":500,"y":404,"w":34,"h":26,"x1":420,"x2":620,"dir":1},{"type":"hopper","x":1020,"y":404,"w":32,"h":26,"x1":940,"x2":1140,"dir":1,"timer":0},{"type":"flyer","x":1540,"y":300,"w":36,"h":24,"x1":1440,"x2":1760,"dir":1,"phase":1,"amp":16}],
+      springs: [{"x":200,"y":406,"w":44,"h":24},{"x":1400,"y":406,"w":44,"h":24}],
+      movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
+      items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
+      spikes: [],
+      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      goal: {"x":3240,"y":366,"w":18,"h":64}
+    },
+    {
+      name: '霜凍冰原', theme: 'ice', width: 3510, spawnX: 60, spawnY: 386,
+      platforms: [{"x":0,"y":430,"w":300,"h":50,"ground":true},{"x":300,"y":430,"w":300,"h":50,"ground":true},{"x":600,"y":430,"w":300,"h":50,"ground":true},{"x":900,"y":430,"w":300,"h":50,"ground":true},{"x":1200,"y":430,"w":300,"h":50,"ground":true},{"x":1500,"y":430,"w":300,"h":50,"ground":true},{"x":1800,"y":430,"w":300,"h":50,"ground":true},{"x":2100,"y":430,"w":300,"h":50,"ground":true},{"x":2400,"y":430,"w":300,"h":50,"ground":true},{"x":2700,"y":430,"w":300,"h":50,"ground":true},{"x":3000,"y":430,"w":300,"h":50,"ground":true},{"x":3300,"y":430,"w":210,"h":50,"ground":true},{"x":300,"y":260,"w":140,"h":22},{"x":700,"y":320,"w":140,"h":22},{"x":1100,"y":380,"w":140,"h":22},{"x":1500,"y":240,"w":140,"h":22},{"x":1900,"y":300,"w":140,"h":22},{"x":2300,"y":360,"w":140,"h":22},{"x":2700,"y":280,"w":140,"h":22},{"x":3100,"y":340,"w":140,"h":22},{"x":500,"y":330,"w":120,"h":18,"crumble":true},{"x":900,"y":330,"w":120,"h":18,"crumble":true},{"x":1300,"y":330,"w":120,"h":18,"crumble":true}],
+      coins: [{"x":355,"y":232},{"x":755,"y":292},{"x":1155,"y":352},{"x":1555,"y":212},{"x":1955,"y":272},{"x":2355,"y":332},{"x":2755,"y":252},{"x":3155,"y":312},{"x":555,"y":300,"bonus":true},{"x":955,"y":300,"bonus":true},{"x":1355,"y":300,"bonus":true},{"x":180,"y":405},{"x":660,"y":405},{"x":1140,"y":405},{"x":1620,"y":405},{"x":2100,"y":405},{"x":2580,"y":405}],
+      enemies: [{"type":"walker","x":500,"y":404,"w":34,"h":26,"x1":420,"x2":620,"dir":1},{"type":"hopper","x":1020,"y":404,"w":32,"h":26,"x1":940,"x2":1140,"dir":1,"timer":0},{"type":"flyer","x":1540,"y":300,"w":36,"h":24,"x1":1440,"x2":1760,"dir":1,"phase":1,"amp":16}],
+      springs: [{"x":200,"y":406,"w":44,"h":24},{"x":1400,"y":406,"w":44,"h":24}],
+      movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
+      items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
+      spikes: [],
+      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      goal: {"x":3310,"y":366,"w":18,"h":64}
+    },
+    {
+      name: '烈日大漠', theme: 'desert', width: 3580, spawnX: 60, spawnY: 386,
+      platforms: [{"x":0,"y":430,"w":300,"h":50,"ground":true},{"x":300,"y":430,"w":300,"h":50,"ground":true},{"x":600,"y":430,"w":300,"h":50,"ground":true},{"x":900,"y":430,"w":300,"h":50,"ground":true},{"x":1200,"y":430,"w":300,"h":50,"ground":true},{"x":1500,"y":430,"w":300,"h":50,"ground":true},{"x":1800,"y":430,"w":300,"h":50,"ground":true},{"x":2100,"y":430,"w":300,"h":50,"ground":true},{"x":2400,"y":430,"w":300,"h":50,"ground":true},{"x":2700,"y":430,"w":300,"h":50,"ground":true},{"x":3000,"y":430,"w":300,"h":50,"ground":true},{"x":3300,"y":430,"w":280,"h":50,"ground":true},{"x":300,"y":260,"w":140,"h":22},{"x":700,"y":320,"w":140,"h":22},{"x":1100,"y":380,"w":140,"h":22},{"x":1500,"y":240,"w":140,"h":22},{"x":1900,"y":300,"w":140,"h":22},{"x":2300,"y":360,"w":140,"h":22},{"x":2700,"y":280,"w":140,"h":22},{"x":3100,"y":340,"w":140,"h":22},{"x":500,"y":330,"w":120,"h":18,"crumble":true},{"x":900,"y":330,"w":120,"h":18,"crumble":true},{"x":1300,"y":330,"w":120,"h":18,"crumble":true}],
+      coins: [{"x":355,"y":232},{"x":755,"y":292},{"x":1155,"y":352},{"x":1555,"y":212},{"x":1955,"y":272},{"x":2355,"y":332},{"x":2755,"y":252},{"x":3155,"y":312},{"x":555,"y":300,"bonus":true},{"x":955,"y":300,"bonus":true},{"x":1355,"y":300,"bonus":true},{"x":180,"y":405},{"x":660,"y":405},{"x":1140,"y":405},{"x":1620,"y":405},{"x":2100,"y":405},{"x":2580,"y":405}],
+      enemies: [{"type":"walker","x":500,"y":404,"w":34,"h":26,"x1":420,"x2":620,"dir":1},{"type":"hopper","x":1020,"y":404,"w":32,"h":26,"x1":940,"x2":1140,"dir":1,"timer":0},{"type":"flyer","x":1540,"y":300,"w":36,"h":24,"x1":1440,"x2":1760,"dir":1,"phase":1,"amp":16}],
+      springs: [{"x":200,"y":406,"w":44,"h":24},{"x":1400,"y":406,"w":44,"h":24}],
+      movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
+      items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
+      spikes: [],
+      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      goal: {"x":3380,"y":366,"w":18,"h":64}
+    },
+    {
+      name: '熔岩深淵', theme: 'lava', width: 3650, spawnX: 60, spawnY: 386,
+      platforms: [{"x":0,"y":430,"w":300,"h":50,"ground":true},{"x":300,"y":430,"w":300,"h":50,"ground":true},{"x":600,"y":430,"w":300,"h":50,"ground":true},{"x":900,"y":430,"w":300,"h":50,"ground":true},{"x":1200,"y":430,"w":300,"h":50,"ground":true},{"x":1500,"y":430,"w":300,"h":50,"ground":true},{"x":1800,"y":430,"w":300,"h":50,"ground":true},{"x":2100,"y":430,"w":300,"h":50,"ground":true},{"x":2400,"y":430,"w":300,"h":50,"ground":true},{"x":2700,"y":430,"w":300,"h":50,"ground":true},{"x":3000,"y":430,"w":300,"h":50,"ground":true},{"x":3300,"y":430,"w":300,"h":50,"ground":true},{"x":3600,"y":430,"w":50,"h":50,"ground":true},{"x":300,"y":260,"w":140,"h":22},{"x":700,"y":320,"w":140,"h":22},{"x":1100,"y":380,"w":140,"h":22},{"x":1500,"y":240,"w":140,"h":22},{"x":1900,"y":300,"w":140,"h":22},{"x":2300,"y":360,"w":140,"h":22},{"x":2700,"y":280,"w":140,"h":22},{"x":3100,"y":340,"w":140,"h":22},{"x":500,"y":330,"w":120,"h":18,"crumble":true},{"x":900,"y":330,"w":120,"h":18,"crumble":true},{"x":1300,"y":330,"w":120,"h":18,"crumble":true}],
+      coins: [{"x":355,"y":232},{"x":755,"y":292},{"x":1155,"y":352},{"x":1555,"y":212},{"x":1955,"y":272},{"x":2355,"y":332},{"x":2755,"y":252},{"x":3155,"y":312},{"x":555,"y":300,"bonus":true},{"x":955,"y":300,"bonus":true},{"x":1355,"y":300,"bonus":true},{"x":180,"y":405},{"x":660,"y":405},{"x":1140,"y":405},{"x":1620,"y":405},{"x":2100,"y":405},{"x":2580,"y":405}],
+      enemies: [{"type":"walker","x":500,"y":404,"w":34,"h":26,"x1":420,"x2":620,"dir":1},{"type":"hopper","x":1020,"y":404,"w":32,"h":26,"x1":940,"x2":1140,"dir":1,"timer":0},{"type":"flyer","x":1540,"y":300,"w":36,"h":24,"x1":1440,"x2":1760,"dir":1,"phase":1,"amp":16},{"type":"charger","x":2060,"y":402,"w":38,"h":28,"x1":1970,"x2":2210,"dir":1}],
+      springs: [{"x":200,"y":406,"w":44,"h":24},{"x":1400,"y":406,"w":44,"h":24}],
+      movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
+      items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
+      spikes: [],
+      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      goal: {"x":3450,"y":366,"w":18,"h":64}
+    },
+    {
+      name: '青翠山谷', theme: 'grass', width: 3720, spawnX: 60, spawnY: 386,
+      platforms: [{"x":0,"y":430,"w":300,"h":50,"ground":true},{"x":300,"y":430,"w":300,"h":50,"ground":true},{"x":600,"y":430,"w":300,"h":50,"ground":true},{"x":900,"y":430,"w":300,"h":50,"ground":true},{"x":1200,"y":430,"w":300,"h":50,"ground":true},{"x":1500,"y":430,"w":300,"h":50,"ground":true},{"x":1800,"y":430,"w":300,"h":50,"ground":true},{"x":2100,"y":430,"w":300,"h":50,"ground":true},{"x":2400,"y":430,"w":300,"h":50,"ground":true},{"x":2700,"y":430,"w":300,"h":50,"ground":true},{"x":3000,"y":430,"w":300,"h":50,"ground":true},{"x":3300,"y":430,"w":300,"h":50,"ground":true},{"x":3600,"y":430,"w":120,"h":50,"ground":true},{"x":300,"y":260,"w":140,"h":22},{"x":700,"y":320,"w":140,"h":22},{"x":1100,"y":380,"w":140,"h":22},{"x":1500,"y":240,"w":140,"h":22},{"x":1900,"y":300,"w":140,"h":22},{"x":2300,"y":360,"w":140,"h":22},{"x":2700,"y":280,"w":140,"h":22},{"x":3100,"y":340,"w":140,"h":22},{"x":500,"y":330,"w":120,"h":18,"crumble":true},{"x":900,"y":330,"w":120,"h":18,"crumble":true},{"x":1300,"y":330,"w":120,"h":18,"crumble":true}],
+      coins: [{"x":355,"y":232},{"x":755,"y":292},{"x":1155,"y":352},{"x":1555,"y":212},{"x":1955,"y":272},{"x":2355,"y":332},{"x":2755,"y":252},{"x":3155,"y":312},{"x":555,"y":300,"bonus":true},{"x":955,"y":300,"bonus":true},{"x":1355,"y":300,"bonus":true},{"x":180,"y":405},{"x":660,"y":405},{"x":1140,"y":405},{"x":1620,"y":405},{"x":2100,"y":405},{"x":2580,"y":405}],
+      enemies: [{"type":"walker","x":500,"y":404,"w":34,"h":26,"x1":420,"x2":620,"dir":1},{"type":"hopper","x":1020,"y":404,"w":32,"h":26,"x1":940,"x2":1140,"dir":1,"timer":0},{"type":"flyer","x":1540,"y":300,"w":36,"h":24,"x1":1440,"x2":1760,"dir":1,"phase":1,"amp":16},{"type":"charger","x":2060,"y":402,"w":38,"h":28,"x1":1970,"x2":2210,"dir":1}],
+      springs: [{"x":200,"y":406,"w":44,"h":24},{"x":1400,"y":406,"w":44,"h":24}],
+      movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
+      items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
+      spikes: [],
+      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      goal: {"x":3520,"y":366,"w":18,"h":64}
+    },
+    {
+      name: '鐘乳石穴', theme: 'cave', width: 3790, spawnX: 60, spawnY: 386,
+      platforms: [{"x":0,"y":430,"w":300,"h":50,"ground":true},{"x":300,"y":430,"w":300,"h":50,"ground":true},{"x":600,"y":430,"w":300,"h":50,"ground":true},{"x":900,"y":430,"w":300,"h":50,"ground":true},{"x":1200,"y":430,"w":300,"h":50,"ground":true},{"x":1500,"y":430,"w":300,"h":50,"ground":true},{"x":1800,"y":430,"w":300,"h":50,"ground":true},{"x":2100,"y":430,"w":300,"h":50,"ground":true},{"x":2400,"y":430,"w":300,"h":50,"ground":true},{"x":2700,"y":430,"w":300,"h":50,"ground":true},{"x":3000,"y":430,"w":300,"h":50,"ground":true},{"x":3300,"y":430,"w":300,"h":50,"ground":true},{"x":3600,"y":430,"w":190,"h":50,"ground":true},{"x":300,"y":260,"w":140,"h":22},{"x":700,"y":320,"w":140,"h":22},{"x":1100,"y":380,"w":140,"h":22},{"x":1500,"y":240,"w":140,"h":22},{"x":1900,"y":300,"w":140,"h":22},{"x":2300,"y":360,"w":140,"h":22},{"x":2700,"y":280,"w":140,"h":22},{"x":3100,"y":340,"w":140,"h":22},{"x":500,"y":330,"w":120,"h":18,"crumble":true},{"x":900,"y":330,"w":120,"h":18,"crumble":true},{"x":1300,"y":330,"w":120,"h":18,"crumble":true}],
+      coins: [{"x":355,"y":232},{"x":755,"y":292},{"x":1155,"y":352},{"x":1555,"y":212},{"x":1955,"y":272},{"x":2355,"y":332},{"x":2755,"y":252},{"x":3155,"y":312},{"x":555,"y":300,"bonus":true},{"x":955,"y":300,"bonus":true},{"x":1355,"y":300,"bonus":true},{"x":180,"y":405},{"x":660,"y":405},{"x":1140,"y":405},{"x":1620,"y":405},{"x":2100,"y":405},{"x":2580,"y":405}],
+      enemies: [{"type":"walker","x":500,"y":404,"w":34,"h":26,"x1":420,"x2":620,"dir":1},{"type":"hopper","x":1020,"y":404,"w":32,"h":26,"x1":940,"x2":1140,"dir":1,"timer":0},{"type":"flyer","x":1540,"y":300,"w":36,"h":24,"x1":1440,"x2":1760,"dir":1,"phase":1,"amp":16},{"type":"charger","x":2060,"y":402,"w":38,"h":28,"x1":1970,"x2":2210,"dir":1}],
+      springs: [{"x":200,"y":406,"w":44,"h":24},{"x":1400,"y":406,"w":44,"h":24}],
+      movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
+      items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
+      spikes: [],
+      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      goal: {"x":3590,"y":366,"w":18,"h":64}
+    },
+    {
+      name: '高空浮橋', theme: 'sky', width: 3860, spawnX: 60, spawnY: 386,
+      platforms: [{"x":0,"y":430,"w":300,"h":50,"ground":true},{"x":300,"y":430,"w":300,"h":50,"ground":true},{"x":600,"y":430,"w":300,"h":50,"ground":true},{"x":900,"y":430,"w":300,"h":50,"ground":true},{"x":1200,"y":430,"w":300,"h":50,"ground":true},{"x":1500,"y":430,"w":300,"h":50,"ground":true},{"x":1800,"y":430,"w":300,"h":50,"ground":true},{"x":2100,"y":430,"w":300,"h":50,"ground":true},{"x":2400,"y":430,"w":300,"h":50,"ground":true},{"x":2700,"y":430,"w":300,"h":50,"ground":true},{"x":3000,"y":430,"w":300,"h":50,"ground":true},{"x":3300,"y":430,"w":300,"h":50,"ground":true},{"x":3600,"y":430,"w":260,"h":50,"ground":true},{"x":300,"y":260,"w":140,"h":22},{"x":700,"y":320,"w":140,"h":22},{"x":1100,"y":380,"w":140,"h":22},{"x":1500,"y":240,"w":140,"h":22},{"x":1900,"y":300,"w":140,"h":22},{"x":2300,"y":360,"w":140,"h":22},{"x":2700,"y":280,"w":140,"h":22},{"x":3100,"y":340,"w":140,"h":22},{"x":500,"y":330,"w":120,"h":18,"crumble":true},{"x":900,"y":330,"w":120,"h":18,"crumble":true},{"x":1300,"y":330,"w":120,"h":18,"crumble":true}],
+      coins: [{"x":355,"y":232},{"x":755,"y":292},{"x":1155,"y":352},{"x":1555,"y":212},{"x":1955,"y":272},{"x":2355,"y":332},{"x":2755,"y":252},{"x":3155,"y":312},{"x":555,"y":300,"bonus":true},{"x":955,"y":300,"bonus":true},{"x":1355,"y":300,"bonus":true},{"x":180,"y":405},{"x":660,"y":405},{"x":1140,"y":405},{"x":1620,"y":405},{"x":2100,"y":405},{"x":2580,"y":405}],
+      enemies: [{"type":"walker","x":500,"y":404,"w":34,"h":26,"x1":420,"x2":620,"dir":1},{"type":"hopper","x":1020,"y":404,"w":32,"h":26,"x1":940,"x2":1140,"dir":1,"timer":0},{"type":"flyer","x":1540,"y":300,"w":36,"h":24,"x1":1440,"x2":1760,"dir":1,"phase":1,"amp":16},{"type":"charger","x":2060,"y":402,"w":38,"h":28,"x1":1970,"x2":2210,"dir":1}],
+      springs: [{"x":200,"y":406,"w":44,"h":24},{"x":1400,"y":406,"w":44,"h":24}],
+      movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
+      items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
+      spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
+      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      goal: {"x":3660,"y":366,"w":18,"h":64}
+    },
+    {
+      name: '冰河裂縫', theme: 'ice', width: 3930, spawnX: 60, spawnY: 386,
+      platforms: [{"x":0,"y":430,"w":300,"h":50,"ground":true},{"x":300,"y":430,"w":300,"h":50,"ground":true},{"x":600,"y":430,"w":300,"h":50,"ground":true},{"x":900,"y":430,"w":300,"h":50,"ground":true},{"x":1200,"y":430,"w":300,"h":50,"ground":true},{"x":1500,"y":430,"w":300,"h":50,"ground":true},{"x":1800,"y":430,"w":300,"h":50,"ground":true},{"x":2100,"y":430,"w":300,"h":50,"ground":true},{"x":2400,"y":430,"w":300,"h":50,"ground":true},{"x":2700,"y":430,"w":300,"h":50,"ground":true},{"x":3000,"y":430,"w":300,"h":50,"ground":true},{"x":3300,"y":430,"w":300,"h":50,"ground":true},{"x":3600,"y":430,"w":300,"h":50,"ground":true},{"x":3900,"y":430,"w":30,"h":50,"ground":true},{"x":300,"y":260,"w":140,"h":22},{"x":700,"y":320,"w":140,"h":22},{"x":1100,"y":380,"w":140,"h":22},{"x":1500,"y":240,"w":140,"h":22},{"x":1900,"y":300,"w":140,"h":22},{"x":2300,"y":360,"w":140,"h":22},{"x":2700,"y":280,"w":140,"h":22},{"x":3100,"y":340,"w":140,"h":22},{"x":500,"y":330,"w":120,"h":18,"crumble":true},{"x":900,"y":330,"w":120,"h":18,"crumble":true},{"x":1300,"y":330,"w":120,"h":18,"crumble":true}],
+      coins: [{"x":355,"y":232},{"x":755,"y":292},{"x":1155,"y":352},{"x":1555,"y":212},{"x":1955,"y":272},{"x":2355,"y":332},{"x":2755,"y":252},{"x":3155,"y":312},{"x":555,"y":300,"bonus":true},{"x":955,"y":300,"bonus":true},{"x":1355,"y":300,"bonus":true},{"x":180,"y":405},{"x":660,"y":405},{"x":1140,"y":405},{"x":1620,"y":405},{"x":2100,"y":405},{"x":2580,"y":405}],
+      enemies: [{"type":"walker","x":500,"y":404,"w":34,"h":26,"x1":420,"x2":620,"dir":1},{"type":"hopper","x":1020,"y":404,"w":32,"h":26,"x1":940,"x2":1140,"dir":1,"timer":0},{"type":"flyer","x":1540,"y":300,"w":36,"h":24,"x1":1440,"x2":1760,"dir":1,"phase":1,"amp":16},{"type":"charger","x":2060,"y":402,"w":38,"h":28,"x1":1970,"x2":2210,"dir":1}],
+      springs: [{"x":200,"y":406,"w":44,"h":24},{"x":1400,"y":406,"w":44,"h":24}],
+      movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
+      items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
+      spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
+      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      goal: {"x":3730,"y":366,"w":18,"h":64}
+    },
+    {
+      name: '沙暴綠洲', theme: 'desert', width: 4000, spawnX: 60, spawnY: 386,
+      platforms: [{"x":0,"y":430,"w":300,"h":50,"ground":true},{"x":300,"y":430,"w":300,"h":50,"ground":true},{"x":600,"y":430,"w":300,"h":50,"ground":true},{"x":900,"y":430,"w":300,"h":50,"ground":true},{"x":1200,"y":430,"w":300,"h":50,"ground":true},{"x":1500,"y":430,"w":300,"h":50,"ground":true},{"x":1800,"y":430,"w":300,"h":50,"ground":true},{"x":2100,"y":430,"w":300,"h":50,"ground":true},{"x":2400,"y":430,"w":300,"h":50,"ground":true},{"x":2700,"y":430,"w":300,"h":50,"ground":true},{"x":3000,"y":430,"w":300,"h":50,"ground":true},{"x":3300,"y":430,"w":300,"h":50,"ground":true},{"x":3600,"y":430,"w":300,"h":50,"ground":true},{"x":3900,"y":430,"w":100,"h":50,"ground":true},{"x":300,"y":260,"w":140,"h":22},{"x":700,"y":320,"w":140,"h":22},{"x":1100,"y":380,"w":140,"h":22},{"x":1500,"y":240,"w":140,"h":22},{"x":1900,"y":300,"w":140,"h":22},{"x":2300,"y":360,"w":140,"h":22},{"x":2700,"y":280,"w":140,"h":22},{"x":3100,"y":340,"w":140,"h":22},{"x":500,"y":330,"w":120,"h":18,"crumble":true},{"x":900,"y":330,"w":120,"h":18,"crumble":true},{"x":1300,"y":330,"w":120,"h":18,"crumble":true}],
+      coins: [{"x":355,"y":232},{"x":755,"y":292},{"x":1155,"y":352},{"x":1555,"y":212},{"x":1955,"y":272},{"x":2355,"y":332},{"x":2755,"y":252},{"x":3155,"y":312},{"x":555,"y":300,"bonus":true},{"x":955,"y":300,"bonus":true},{"x":1355,"y":300,"bonus":true},{"x":180,"y":405},{"x":660,"y":405},{"x":1140,"y":405},{"x":1620,"y":405},{"x":2100,"y":405},{"x":2580,"y":405}],
+      enemies: [{"type":"walker","x":500,"y":404,"w":34,"h":26,"x1":420,"x2":620,"dir":1},{"type":"hopper","x":1020,"y":404,"w":32,"h":26,"x1":940,"x2":1140,"dir":1,"timer":0},{"type":"flyer","x":1540,"y":300,"w":36,"h":24,"x1":1440,"x2":1760,"dir":1,"phase":1,"amp":16},{"type":"charger","x":2060,"y":402,"w":38,"h":28,"x1":1970,"x2":2210,"dir":1},{"type":"spiker","x":2580,"y":400,"w":30,"h":30}],
+      springs: [{"x":200,"y":406,"w":44,"h":24},{"x":1400,"y":406,"w":44,"h":24}],
+      movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
+      items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
+      spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
+      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      goal: {"x":3800,"y":366,"w":18,"h":64}
+    },
+    {
+      name: '火山口', theme: 'lava', width: 4070, spawnX: 60, spawnY: 386,
+      platforms: [{"x":0,"y":430,"w":300,"h":50,"ground":true},{"x":300,"y":430,"w":300,"h":50,"ground":true},{"x":600,"y":430,"w":300,"h":50,"ground":true},{"x":900,"y":430,"w":300,"h":50,"ground":true},{"x":1200,"y":430,"w":300,"h":50,"ground":true},{"x":1500,"y":430,"w":300,"h":50,"ground":true},{"x":1800,"y":430,"w":300,"h":50,"ground":true},{"x":2100,"y":430,"w":300,"h":50,"ground":true},{"x":2400,"y":430,"w":300,"h":50,"ground":true},{"x":2700,"y":430,"w":300,"h":50,"ground":true},{"x":3000,"y":430,"w":300,"h":50,"ground":true},{"x":3300,"y":430,"w":300,"h":50,"ground":true},{"x":3600,"y":430,"w":300,"h":50,"ground":true},{"x":3900,"y":430,"w":170,"h":50,"ground":true},{"x":300,"y":260,"w":140,"h":22},{"x":700,"y":320,"w":140,"h":22},{"x":1100,"y":380,"w":140,"h":22},{"x":1500,"y":240,"w":140,"h":22},{"x":1900,"y":300,"w":140,"h":22},{"x":2300,"y":360,"w":140,"h":22},{"x":2700,"y":280,"w":140,"h":22},{"x":3100,"y":340,"w":140,"h":22},{"x":500,"y":330,"w":120,"h":18,"crumble":true},{"x":900,"y":330,"w":120,"h":18,"crumble":true},{"x":1300,"y":330,"w":120,"h":18,"crumble":true}],
+      coins: [{"x":355,"y":232},{"x":755,"y":292},{"x":1155,"y":352},{"x":1555,"y":212},{"x":1955,"y":272},{"x":2355,"y":332},{"x":2755,"y":252},{"x":3155,"y":312},{"x":555,"y":300,"bonus":true},{"x":955,"y":300,"bonus":true},{"x":1355,"y":300,"bonus":true},{"x":180,"y":405},{"x":660,"y":405},{"x":1140,"y":405},{"x":1620,"y":405},{"x":2100,"y":405},{"x":2580,"y":405}],
+      enemies: [{"type":"walker","x":500,"y":404,"w":34,"h":26,"x1":420,"x2":620,"dir":1},{"type":"hopper","x":1020,"y":404,"w":32,"h":26,"x1":940,"x2":1140,"dir":1,"timer":0},{"type":"flyer","x":1540,"y":300,"w":36,"h":24,"x1":1440,"x2":1760,"dir":1,"phase":1,"amp":16},{"type":"charger","x":2060,"y":402,"w":38,"h":28,"x1":1970,"x2":2210,"dir":1},{"type":"spiker","x":2580,"y":400,"w":30,"h":30}],
+      springs: [{"x":200,"y":406,"w":44,"h":24},{"x":1400,"y":406,"w":44,"h":24}],
+      movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
+      items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
+      spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
+      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      goal: {"x":3870,"y":366,"w":18,"h":64}
+    },
+    {
+      name: '林間小徑', theme: 'grass', width: 4140, spawnX: 60, spawnY: 386,
+      platforms: [{"x":0,"y":430,"w":300,"h":50,"ground":true},{"x":300,"y":430,"w":300,"h":50,"ground":true},{"x":600,"y":430,"w":300,"h":50,"ground":true},{"x":900,"y":430,"w":300,"h":50,"ground":true},{"x":1200,"y":430,"w":300,"h":50,"ground":true},{"x":1500,"y":430,"w":300,"h":50,"ground":true},{"x":1800,"y":430,"w":300,"h":50,"ground":true},{"x":2100,"y":430,"w":300,"h":50,"ground":true},{"x":2400,"y":430,"w":300,"h":50,"ground":true},{"x":2700,"y":430,"w":300,"h":50,"ground":true},{"x":3000,"y":430,"w":300,"h":50,"ground":true},{"x":3300,"y":430,"w":300,"h":50,"ground":true},{"x":3600,"y":430,"w":300,"h":50,"ground":true},{"x":3900,"y":430,"w":240,"h":50,"ground":true},{"x":300,"y":260,"w":140,"h":22},{"x":700,"y":320,"w":140,"h":22},{"x":1100,"y":380,"w":140,"h":22},{"x":1500,"y":240,"w":140,"h":22},{"x":1900,"y":300,"w":140,"h":22},{"x":2300,"y":360,"w":140,"h":22},{"x":2700,"y":280,"w":140,"h":22},{"x":3100,"y":340,"w":140,"h":22},{"x":500,"y":330,"w":120,"h":18,"crumble":true},{"x":900,"y":330,"w":120,"h":18,"crumble":true},{"x":1300,"y":330,"w":120,"h":18,"crumble":true}],
+      coins: [{"x":355,"y":232},{"x":755,"y":292},{"x":1155,"y":352},{"x":1555,"y":212},{"x":1955,"y":272},{"x":2355,"y":332},{"x":2755,"y":252},{"x":3155,"y":312},{"x":555,"y":300,"bonus":true},{"x":955,"y":300,"bonus":true},{"x":1355,"y":300,"bonus":true},{"x":180,"y":405},{"x":660,"y":405},{"x":1140,"y":405},{"x":1620,"y":405},{"x":2100,"y":405},{"x":2580,"y":405}],
+      enemies: [{"type":"walker","x":500,"y":404,"w":34,"h":26,"x1":420,"x2":620,"dir":1},{"type":"hopper","x":1020,"y":404,"w":32,"h":26,"x1":940,"x2":1140,"dir":1,"timer":0},{"type":"flyer","x":1540,"y":300,"w":36,"h":24,"x1":1440,"x2":1760,"dir":1,"phase":1,"amp":16},{"type":"charger","x":2060,"y":402,"w":38,"h":28,"x1":1970,"x2":2210,"dir":1},{"type":"spiker","x":2580,"y":400,"w":30,"h":30}],
+      springs: [{"x":200,"y":406,"w":44,"h":24},{"x":1400,"y":406,"w":44,"h":24}],
+      movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
+      items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
+      spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
+      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      goal: {"x":3940,"y":366,"w":18,"h":64}
+    },
+    {
+      name: '暗河洞窟', theme: 'cave', width: 4210, spawnX: 60, spawnY: 386,
+      platforms: [{"x":0,"y":430,"w":300,"h":50,"ground":true},{"x":300,"y":430,"w":300,"h":50,"ground":true},{"x":600,"y":430,"w":300,"h":50,"ground":true},{"x":900,"y":430,"w":300,"h":50,"ground":true},{"x":1200,"y":430,"w":300,"h":50,"ground":true},{"x":1500,"y":430,"w":300,"h":50,"ground":true},{"x":1800,"y":430,"w":300,"h":50,"ground":true},{"x":2100,"y":430,"w":300,"h":50,"ground":true},{"x":2400,"y":430,"w":300,"h":50,"ground":true},{"x":2700,"y":430,"w":300,"h":50,"ground":true},{"x":3000,"y":430,"w":300,"h":50,"ground":true},{"x":3300,"y":430,"w":300,"h":50,"ground":true},{"x":3600,"y":430,"w":300,"h":50,"ground":true},{"x":3900,"y":430,"w":300,"h":50,"ground":true},{"x":4200,"y":430,"w":10,"h":50,"ground":true},{"x":300,"y":260,"w":140,"h":22},{"x":700,"y":320,"w":140,"h":22},{"x":1100,"y":380,"w":140,"h":22},{"x":1500,"y":240,"w":140,"h":22},{"x":1900,"y":300,"w":140,"h":22},{"x":2300,"y":360,"w":140,"h":22},{"x":2700,"y":280,"w":140,"h":22},{"x":3100,"y":340,"w":140,"h":22},{"x":500,"y":330,"w":120,"h":18,"crumble":true},{"x":900,"y":330,"w":120,"h":18,"crumble":true},{"x":1300,"y":330,"w":120,"h":18,"crumble":true}],
+      coins: [{"x":355,"y":232},{"x":755,"y":292},{"x":1155,"y":352},{"x":1555,"y":212},{"x":1955,"y":272},{"x":2355,"y":332},{"x":2755,"y":252},{"x":3155,"y":312},{"x":555,"y":300,"bonus":true},{"x":955,"y":300,"bonus":true},{"x":1355,"y":300,"bonus":true},{"x":180,"y":405},{"x":660,"y":405},{"x":1140,"y":405},{"x":1620,"y":405},{"x":2100,"y":405},{"x":2580,"y":405}],
+      enemies: [{"type":"walker","x":500,"y":404,"w":34,"h":26,"x1":420,"x2":620,"dir":1},{"type":"hopper","x":1020,"y":404,"w":32,"h":26,"x1":940,"x2":1140,"dir":1,"timer":0},{"type":"flyer","x":1540,"y":300,"w":36,"h":24,"x1":1440,"x2":1760,"dir":1,"phase":1,"amp":16},{"type":"charger","x":2060,"y":402,"w":38,"h":28,"x1":1970,"x2":2210,"dir":1},{"type":"spiker","x":2580,"y":400,"w":30,"h":30}],
+      springs: [{"x":200,"y":406,"w":44,"h":24},{"x":1400,"y":406,"w":44,"h":24}],
+      movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
+      items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
+      spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
+      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      goal: {"x":4010,"y":366,"w":18,"h":64}
+    },
+    {
+      name: '雲海天橋', theme: 'sky', width: 4280, spawnX: 60, spawnY: 386,
+      platforms: [{"x":0,"y":430,"w":300,"h":50,"ground":true},{"x":300,"y":430,"w":300,"h":50,"ground":true},{"x":600,"y":430,"w":300,"h":50,"ground":true},{"x":900,"y":430,"w":300,"h":50,"ground":true},{"x":1200,"y":430,"w":300,"h":50,"ground":true},{"x":1500,"y":430,"w":300,"h":50,"ground":true},{"x":1800,"y":430,"w":300,"h":50,"ground":true},{"x":2100,"y":430,"w":300,"h":50,"ground":true},{"x":2400,"y":430,"w":300,"h":50,"ground":true},{"x":2700,"y":430,"w":300,"h":50,"ground":true},{"x":3000,"y":430,"w":300,"h":50,"ground":true},{"x":3300,"y":430,"w":300,"h":50,"ground":true},{"x":3600,"y":430,"w":300,"h":50,"ground":true},{"x":3900,"y":430,"w":300,"h":50,"ground":true},{"x":4200,"y":430,"w":80,"h":50,"ground":true},{"x":300,"y":260,"w":140,"h":22},{"x":700,"y":320,"w":140,"h":22},{"x":1100,"y":380,"w":140,"h":22},{"x":1500,"y":240,"w":140,"h":22},{"x":1900,"y":300,"w":140,"h":22},{"x":2300,"y":360,"w":140,"h":22},{"x":2700,"y":280,"w":140,"h":22},{"x":3100,"y":340,"w":140,"h":22},{"x":500,"y":330,"w":120,"h":18,"crumble":true},{"x":900,"y":330,"w":120,"h":18,"crumble":true},{"x":1300,"y":330,"w":120,"h":18,"crumble":true}],
+      coins: [{"x":355,"y":232},{"x":755,"y":292},{"x":1155,"y":352},{"x":1555,"y":212},{"x":1955,"y":272},{"x":2355,"y":332},{"x":2755,"y":252},{"x":3155,"y":312},{"x":555,"y":300,"bonus":true},{"x":955,"y":300,"bonus":true},{"x":1355,"y":300,"bonus":true},{"x":180,"y":405},{"x":660,"y":405},{"x":1140,"y":405},{"x":1620,"y":405},{"x":2100,"y":405},{"x":2580,"y":405}],
+      enemies: [{"type":"walker","x":500,"y":404,"w":34,"h":26,"x1":420,"x2":620,"dir":1},{"type":"hopper","x":1020,"y":404,"w":32,"h":26,"x1":940,"x2":1140,"dir":1,"timer":0},{"type":"flyer","x":1540,"y":300,"w":36,"h":24,"x1":1440,"x2":1760,"dir":1,"phase":1,"amp":16},{"type":"charger","x":2060,"y":402,"w":38,"h":28,"x1":1970,"x2":2210,"dir":1},{"type":"spiker","x":2580,"y":400,"w":30,"h":30}],
+      springs: [{"x":200,"y":406,"w":44,"h":24},{"x":1400,"y":406,"w":44,"h":24}],
+      movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
+      items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
+      spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
+      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      goal: {"x":4080,"y":366,"w":18,"h":64}
+    },
+    {
+      name: '極地冰窟', theme: 'ice', width: 4350, spawnX: 60, spawnY: 386,
+      platforms: [{"x":0,"y":430,"w":300,"h":50,"ground":true},{"x":300,"y":430,"w":300,"h":50,"ground":true},{"x":600,"y":430,"w":300,"h":50,"ground":true},{"x":900,"y":430,"w":300,"h":50,"ground":true},{"x":1200,"y":430,"w":300,"h":50,"ground":true},{"x":1500,"y":430,"w":300,"h":50,"ground":true},{"x":1800,"y":430,"w":300,"h":50,"ground":true},{"x":2100,"y":430,"w":300,"h":50,"ground":true},{"x":2400,"y":430,"w":300,"h":50,"ground":true},{"x":2700,"y":430,"w":300,"h":50,"ground":true},{"x":3000,"y":430,"w":300,"h":50,"ground":true},{"x":3300,"y":430,"w":300,"h":50,"ground":true},{"x":3600,"y":430,"w":300,"h":50,"ground":true},{"x":3900,"y":430,"w":300,"h":50,"ground":true},{"x":4200,"y":430,"w":150,"h":50,"ground":true},{"x":300,"y":260,"w":140,"h":22},{"x":700,"y":320,"w":140,"h":22},{"x":1100,"y":380,"w":140,"h":22},{"x":1500,"y":240,"w":140,"h":22},{"x":1900,"y":300,"w":140,"h":22},{"x":2300,"y":360,"w":140,"h":22},{"x":2700,"y":280,"w":140,"h":22},{"x":3100,"y":340,"w":140,"h":22},{"x":500,"y":330,"w":120,"h":18,"crumble":true},{"x":900,"y":330,"w":120,"h":18,"crumble":true},{"x":1300,"y":330,"w":120,"h":18,"crumble":true}],
+      coins: [{"x":355,"y":232},{"x":755,"y":292},{"x":1155,"y":352},{"x":1555,"y":212},{"x":1955,"y":272},{"x":2355,"y":332},{"x":2755,"y":252},{"x":3155,"y":312},{"x":555,"y":300,"bonus":true},{"x":955,"y":300,"bonus":true},{"x":1355,"y":300,"bonus":true},{"x":180,"y":405},{"x":660,"y":405},{"x":1140,"y":405},{"x":1620,"y":405},{"x":2100,"y":405},{"x":2580,"y":405}],
+      enemies: [{"type":"walker","x":500,"y":404,"w":34,"h":26,"x1":420,"x2":620,"dir":1},{"type":"hopper","x":1020,"y":404,"w":32,"h":26,"x1":940,"x2":1140,"dir":1,"timer":0},{"type":"flyer","x":1540,"y":300,"w":36,"h":24,"x1":1440,"x2":1760,"dir":1,"phase":1,"amp":16},{"type":"charger","x":2060,"y":402,"w":38,"h":28,"x1":1970,"x2":2210,"dir":1},{"type":"spiker","x":2580,"y":400,"w":30,"h":30},{"type":"walker","x":3100,"y":404,"w":34,"h":26,"x1":3020,"x2":3220,"dir":1}],
+      springs: [{"x":200,"y":406,"w":44,"h":24},{"x":1400,"y":406,"w":44,"h":24}],
+      movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
+      items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
+      spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
+      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      goal: {"x":4150,"y":366,"w":18,"h":64}
+    },
+    {
+      name: '黃金沙丘', theme: 'desert', width: 4420, spawnX: 60, spawnY: 386,
+      platforms: [{"x":0,"y":430,"w":300,"h":50,"ground":true},{"x":300,"y":430,"w":300,"h":50,"ground":true},{"x":600,"y":430,"w":300,"h":50,"ground":true},{"x":900,"y":430,"w":300,"h":50,"ground":true},{"x":1200,"y":430,"w":300,"h":50,"ground":true},{"x":1500,"y":430,"w":300,"h":50,"ground":true},{"x":1800,"y":430,"w":300,"h":50,"ground":true},{"x":2100,"y":430,"w":300,"h":50,"ground":true},{"x":2400,"y":430,"w":300,"h":50,"ground":true},{"x":2700,"y":430,"w":300,"h":50,"ground":true},{"x":3000,"y":430,"w":300,"h":50,"ground":true},{"x":3300,"y":430,"w":300,"h":50,"ground":true},{"x":3600,"y":430,"w":300,"h":50,"ground":true},{"x":3900,"y":430,"w":300,"h":50,"ground":true},{"x":4200,"y":430,"w":220,"h":50,"ground":true},{"x":300,"y":260,"w":140,"h":22},{"x":700,"y":320,"w":140,"h":22},{"x":1100,"y":380,"w":140,"h":22},{"x":1500,"y":240,"w":140,"h":22},{"x":1900,"y":300,"w":140,"h":22},{"x":2300,"y":360,"w":140,"h":22},{"x":2700,"y":280,"w":140,"h":22},{"x":3100,"y":340,"w":140,"h":22},{"x":500,"y":330,"w":120,"h":18,"crumble":true},{"x":900,"y":330,"w":120,"h":18,"crumble":true},{"x":1300,"y":330,"w":120,"h":18,"crumble":true}],
+      coins: [{"x":355,"y":232},{"x":755,"y":292},{"x":1155,"y":352},{"x":1555,"y":212},{"x":1955,"y":272},{"x":2355,"y":332},{"x":2755,"y":252},{"x":3155,"y":312},{"x":555,"y":300,"bonus":true},{"x":955,"y":300,"bonus":true},{"x":1355,"y":300,"bonus":true},{"x":180,"y":405},{"x":660,"y":405},{"x":1140,"y":405},{"x":1620,"y":405},{"x":2100,"y":405},{"x":2580,"y":405}],
+      enemies: [{"type":"walker","x":500,"y":404,"w":34,"h":26,"x1":420,"x2":620,"dir":1},{"type":"hopper","x":1020,"y":404,"w":32,"h":26,"x1":940,"x2":1140,"dir":1,"timer":0},{"type":"flyer","x":1540,"y":300,"w":36,"h":24,"x1":1440,"x2":1760,"dir":1,"phase":1,"amp":16},{"type":"charger","x":2060,"y":402,"w":38,"h":28,"x1":1970,"x2":2210,"dir":1},{"type":"spiker","x":2580,"y":400,"w":30,"h":30},{"type":"walker","x":3100,"y":404,"w":34,"h":26,"x1":3020,"x2":3220,"dir":1}],
+      springs: [{"x":200,"y":406,"w":44,"h":24},{"x":1400,"y":406,"w":44,"h":24}],
+      movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
+      items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
+      spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
+      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      goal: {"x":4220,"y":366,"w":18,"h":64}
+    },
+    {
+      name: '岩漿瀑布', theme: 'lava', width: 4490, spawnX: 60, spawnY: 386,
+      platforms: [{"x":0,"y":430,"w":300,"h":50,"ground":true},{"x":300,"y":430,"w":300,"h":50,"ground":true},{"x":600,"y":430,"w":300,"h":50,"ground":true},{"x":900,"y":430,"w":300,"h":50,"ground":true},{"x":1200,"y":430,"w":300,"h":50,"ground":true},{"x":1500,"y":430,"w":300,"h":50,"ground":true},{"x":1800,"y":430,"w":300,"h":50,"ground":true},{"x":2100,"y":430,"w":300,"h":50,"ground":true},{"x":2400,"y":430,"w":300,"h":50,"ground":true},{"x":2700,"y":430,"w":300,"h":50,"ground":true},{"x":3000,"y":430,"w":300,"h":50,"ground":true},{"x":3300,"y":430,"w":300,"h":50,"ground":true},{"x":3600,"y":430,"w":300,"h":50,"ground":true},{"x":3900,"y":430,"w":300,"h":50,"ground":true},{"x":4200,"y":430,"w":290,"h":50,"ground":true},{"x":300,"y":260,"w":140,"h":22},{"x":700,"y":320,"w":140,"h":22},{"x":1100,"y":380,"w":140,"h":22},{"x":1500,"y":240,"w":140,"h":22},{"x":1900,"y":300,"w":140,"h":22},{"x":2300,"y":360,"w":140,"h":22},{"x":2700,"y":280,"w":140,"h":22},{"x":3100,"y":340,"w":140,"h":22},{"x":500,"y":330,"w":120,"h":18,"crumble":true},{"x":900,"y":330,"w":120,"h":18,"crumble":true},{"x":1300,"y":330,"w":120,"h":18,"crumble":true}],
+      coins: [{"x":355,"y":232},{"x":755,"y":292},{"x":1155,"y":352},{"x":1555,"y":212},{"x":1955,"y":272},{"x":2355,"y":332},{"x":2755,"y":252},{"x":3155,"y":312},{"x":555,"y":300,"bonus":true},{"x":955,"y":300,"bonus":true},{"x":1355,"y":300,"bonus":true},{"x":180,"y":405},{"x":660,"y":405},{"x":1140,"y":405},{"x":1620,"y":405},{"x":2100,"y":405},{"x":2580,"y":405}],
+      enemies: [{"type":"walker","x":500,"y":404,"w":34,"h":26,"x1":420,"x2":620,"dir":1},{"type":"hopper","x":1020,"y":404,"w":32,"h":26,"x1":940,"x2":1140,"dir":1,"timer":0},{"type":"flyer","x":1540,"y":300,"w":36,"h":24,"x1":1440,"x2":1760,"dir":1,"phase":1,"amp":16},{"type":"charger","x":2060,"y":402,"w":38,"h":28,"x1":1970,"x2":2210,"dir":1},{"type":"spiker","x":2580,"y":400,"w":30,"h":30},{"type":"walker","x":3100,"y":404,"w":34,"h":26,"x1":3020,"x2":3220,"dir":1}],
+      springs: [{"x":200,"y":406,"w":44,"h":24},{"x":1400,"y":406,"w":44,"h":24}],
+      movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
+      items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
+      spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
+      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      goal: {"x":4290,"y":366,"w":18,"h":64}
+    },
+    {
+      name: '遼闊原野', theme: 'grass', width: 4560, spawnX: 60, spawnY: 386,
+      platforms: [{"x":0,"y":430,"w":300,"h":50,"ground":true},{"x":300,"y":430,"w":300,"h":50,"ground":true},{"x":600,"y":430,"w":300,"h":50,"ground":true},{"x":900,"y":430,"w":300,"h":50,"ground":true},{"x":1200,"y":430,"w":300,"h":50,"ground":true},{"x":1500,"y":430,"w":300,"h":50,"ground":true},{"x":1800,"y":430,"w":300,"h":50,"ground":true},{"x":2100,"y":430,"w":300,"h":50,"ground":true},{"x":2400,"y":430,"w":300,"h":50,"ground":true},{"x":2700,"y":430,"w":300,"h":50,"ground":true},{"x":3000,"y":430,"w":300,"h":50,"ground":true},{"x":3300,"y":430,"w":300,"h":50,"ground":true},{"x":3600,"y":430,"w":300,"h":50,"ground":true},{"x":3900,"y":430,"w":300,"h":50,"ground":true},{"x":4200,"y":430,"w":300,"h":50,"ground":true},{"x":4500,"y":430,"w":60,"h":50,"ground":true},{"x":300,"y":260,"w":140,"h":22},{"x":700,"y":320,"w":140,"h":22},{"x":1100,"y":380,"w":140,"h":22},{"x":1500,"y":240,"w":140,"h":22},{"x":1900,"y":300,"w":140,"h":22},{"x":2300,"y":360,"w":140,"h":22},{"x":2700,"y":280,"w":140,"h":22},{"x":3100,"y":340,"w":140,"h":22},{"x":500,"y":330,"w":120,"h":18,"crumble":true},{"x":900,"y":330,"w":120,"h":18,"crumble":true},{"x":1300,"y":330,"w":120,"h":18,"crumble":true}],
+      coins: [{"x":355,"y":232},{"x":755,"y":292},{"x":1155,"y":352},{"x":1555,"y":212},{"x":1955,"y":272},{"x":2355,"y":332},{"x":2755,"y":252},{"x":3155,"y":312},{"x":555,"y":300,"bonus":true},{"x":955,"y":300,"bonus":true},{"x":1355,"y":300,"bonus":true},{"x":180,"y":405},{"x":660,"y":405},{"x":1140,"y":405},{"x":1620,"y":405},{"x":2100,"y":405},{"x":2580,"y":405}],
+      enemies: [{"type":"walker","x":500,"y":404,"w":34,"h":26,"x1":420,"x2":620,"dir":1},{"type":"hopper","x":1020,"y":404,"w":32,"h":26,"x1":940,"x2":1140,"dir":1,"timer":0},{"type":"flyer","x":1540,"y":300,"w":36,"h":24,"x1":1440,"x2":1760,"dir":1,"phase":1,"amp":16},{"type":"charger","x":2060,"y":402,"w":38,"h":28,"x1":1970,"x2":2210,"dir":1},{"type":"spiker","x":2580,"y":400,"w":30,"h":30},{"type":"walker","x":3100,"y":404,"w":34,"h":26,"x1":3020,"x2":3220,"dir":1}],
+      springs: [{"x":200,"y":406,"w":44,"h":24},{"x":1400,"y":406,"w":44,"h":24}],
+      movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
+      items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
+      spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
+      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      goal: {"x":4360,"y":366,"w":18,"h":64}
+    },
+    {
+      name: '深岩迷宮', theme: 'cave', width: 4630, spawnX: 60, spawnY: 386,
+      platforms: [{"x":0,"y":430,"w":300,"h":50,"ground":true},{"x":300,"y":430,"w":300,"h":50,"ground":true},{"x":600,"y":430,"w":300,"h":50,"ground":true},{"x":900,"y":430,"w":300,"h":50,"ground":true},{"x":1200,"y":430,"w":300,"h":50,"ground":true},{"x":1500,"y":430,"w":300,"h":50,"ground":true},{"x":1800,"y":430,"w":300,"h":50,"ground":true},{"x":2100,"y":430,"w":300,"h":50,"ground":true},{"x":2400,"y":430,"w":300,"h":50,"ground":true},{"x":2700,"y":430,"w":300,"h":50,"ground":true},{"x":3000,"y":430,"w":300,"h":50,"ground":true},{"x":3300,"y":430,"w":230,"h":50,"ground":true},{"x":3570,"y":400,"w":120,"h":18,"crumble":true},{"x":3740,"y":430,"w":180,"h":50,"ground":true},{"x":3980,"y":380,"w":135,"h":18,"crumble":true},{"x":4200,"y":430,"w":300,"h":50,"ground":true},{"x":4500,"y":430,"w":130,"h":50,"ground":true},{"x":300,"y":260,"w":140,"h":22},{"x":700,"y":320,"w":140,"h":22},{"x":1100,"y":380,"w":140,"h":22},{"x":1500,"y":240,"w":140,"h":22},{"x":1900,"y":300,"w":140,"h":22},{"x":2300,"y":360,"w":140,"h":22},{"x":2700,"y":280,"w":140,"h":22},{"x":3100,"y":340,"w":140,"h":22},{"x":500,"y":330,"w":120,"h":18,"crumble":true},{"x":900,"y":330,"w":120,"h":18,"crumble":true},{"x":1300,"y":330,"w":120,"h":18,"crumble":true}],
+      coins: [{"x":355,"y":232},{"x":755,"y":292},{"x":1155,"y":352},{"x":1555,"y":212},{"x":1955,"y":272},{"x":2355,"y":332},{"x":2755,"y":252},{"x":3155,"y":312},{"x":555,"y":300,"bonus":true},{"x":955,"y":300,"bonus":true},{"x":1355,"y":300,"bonus":true},{"x":180,"y":405},{"x":660,"y":405},{"x":1140,"y":405},{"x":1620,"y":405},{"x":2100,"y":405},{"x":2580,"y":405},{"x":3610,"y":363},{"x":3800,"y":392},{"x":4035,"y":342}],
+      enemies: [{"type":"walker","x":500,"y":404,"w":34,"h":26,"x1":420,"x2":620,"dir":1},{"type":"hopper","x":1020,"y":404,"w":32,"h":26,"x1":940,"x2":1140,"dir":1,"timer":0},{"type":"flyer","x":1540,"y":300,"w":36,"h":24,"x1":1440,"x2":1760,"dir":1,"phase":1,"amp":16},{"type":"charger","x":2060,"y":402,"w":38,"h":28,"x1":1970,"x2":2210,"dir":1},{"type":"spiker","x":2580,"y":400,"w":30,"h":30},{"type":"walker","x":3100,"y":404,"w":34,"h":26,"x1":3020,"x2":3220,"dir":1}],
+      springs: [{"x":200,"y":406,"w":44,"h":24},{"x":1400,"y":406,"w":44,"h":24}],
+      movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
+      items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
+      spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
+      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70},{"x":3420,"y":360,"w":16,"h":70}],
+      goal: {"x":4430,"y":366,"w":18,"h":64}
+    },
+  ];
+  unlocked = clamp(unlocked, 1, LEVELS.length);
+
+  function buildLevel(idx){
+    var L = LEVELS[idx];
+    theme = L.theme;
+    worldWidth = L.width;
+    platforms = L.platforms.map(function(p){ return {x:p.x, y:p.y, w:p.w, h:p.h, ground:!!p.ground, crumble:!!p.crumble, conveyor:p.conveyor || 0, bounce:!!p.bounce, blink:!!p.blink, blinkT:0, touchT:0, gone:false, respT:0}; });
+    coins = L.coins.map(function(c){ return {x:c.x, y:c.y, r:11, got:false, bonus:!!c.bonus}; });
+    enemies = L.enemies.map(function(en){
+      var out = {type:en.type, x:en.x, y:en.y, w:en.w, h:en.h, dir:en.dir || 1, dead:false};
+      if (en.type === 'walker') { out.x1 = en.x1; out.x2 = en.x2; }
+      if (en.type === 'hopper') { out.x1 = en.x1; out.x2 = en.x2; out.timer = 0; out.vy = 0; out.baseY = en.y; }
+      if (en.type === 'flyer') { out.x1 = en.x1; out.x2 = en.x2; out.phase = en.phase || 0; out.baseY = en.y; out.amp = en.amp || 18; }
+      if (en.type === 'charger') { out.x1 = en.x1; out.x2 = en.x2; out.charge = false; }
+      return out;
+    });
+    springs = L.springs.map(function(s){ return {x:s.x, y:s.y, w:s.w, h:s.h, anim:0}; });
+    movers = L.movers.map(function(m){ return {axis:m.axis, x:m.x, y:m.y, w:m.w, h:m.h, min:m.min, max:m.max, speed:m.speed, dir:m.dir, prevX:m.x, prevY:m.y}; });
+    spikes = L.spikes.map(function(s){ return {x:s.x, y:s.y, w:s.w, h:s.h}; });
+    checkpoints = L.checkpoints.map(function(c){ return {x:c.x, y:c.y, w:c.w, h:c.h, active:false}; });
+    lava = (L.lava || []).map(function(l){ return {x:l.x, y:l.y, w:l.w, h:l.h}; });
+    items = (L.items || []).map(function(it){ return {x:it.x, y:it.y, type:it.type, got:false, bob:(it.x % 7) * 0.9}; });
+    boss = L.boss ? {name:L.boss.name, x:L.boss.x, y:360, w:70, h:70, hp:L.boss.hp || 3, maxHp:L.boss.hp || 3, dir:-1, hurtT:0, shootT:50, rage:false, x1:L.boss.x1 || 2960, x2:L.boss.x2 || 3900, dead:false} : null;
+    bossShots.length = 0; bossEngaged = false; bossWarned = false;
+    if (bossbarEl) bossbarEl.classList.remove('show');
+    goal = {x:L.goal.x, y:L.goal.y, w:L.goal.w, h:L.goal.h};
+    totalCoins = coins.length;
+    // ---- v206 水管(地下道)----
+    pipes = (L.pipes || []).map(function(pp){ return {x:pp.x, y:pp.y, w:pp.w, h:pp.h}; });
+    waterZones = (L.water || []).map(function(wz){ return {x:wz.x, y:wz.y, w:wz.w, h:wz.h}; });
+    windZones = (L.wind || []).map(function(wz){ return {x:wz.x, y:wz.y, w:wz.w, h:wz.h, power:wz.power || 1.2}; });
+    surfWorld = { platforms: platforms, coins: coins, enemies: enemies, springs: springs, movers: movers, spikes: spikes, checkpoints: checkpoints, lava: lava, items: items, goal: goal, worldWidth: worldWidth, theme: theme, totalCoins: totalCoins, boss: boss, bossEngaged: bossEngaged, bossWarned: bossWarned };
+    if (L.underground) {
+      var U = L.underground;
+      underWorld = {
+        width: U.width, spawnX: U.spawnX, spawnY: U.spawnY, theme: U.theme || 'under',
+        exitX: U.exitX, exitY: U.exitY,
+        exitPipe: U.exitPipe ? {x:U.exitPipe.x, y:U.exitPipe.y, w:U.exitPipe.w, h:U.exitPipe.h} : null,
+        platforms: (U.platforms || []).map(function(p){ return {x:p.x, y:p.y, w:p.w, h:p.h, ground:!!p.ground, crumble:!!p.crumble, conveyor:p.conveyor || 0, touchT:0, gone:false, respT:0}; }),
+        coins: (U.coins || []).map(function(c){ return {x:c.x, y:c.y, r:11, got:false, bonus:true}; }),
+        enemies: (U.enemies || []).map(function(en){ var out = {type:en.type, x:en.x, y:en.y, w:en.w, h:en.h, dir:en.dir || 1, dead:false}; if (en.type === 'walker') { out.x1 = en.x1; out.x2 = en.x2; } if (en.type === 'hopper') { out.x1 = en.x1; out.x2 = en.x2; out.timer = 0; out.vy = 0; out.baseY = en.y; } if (en.type === 'flyer') { out.x1 = en.x1; out.x2 = en.x2; out.phase = en.phase || 0; out.baseY = en.y; out.amp = en.amp || 18; } if (en.type === 'charger') { out.x1 = en.x1; out.x2 = en.x2; out.charge = false; } return out; }),
+        springs: (U.springs || []).map(function(s){ return {x:s.x, y:s.y, w:s.w, h:s.h, anim:0}; }),
+        spikes: (U.spikes || []).map(function(s){ return {x:s.x, y:s.y, w:s.w, h:s.h}; })
+      };
+      underTotalCoins = underWorld.coins.length;
+    } else {
+      underWorld = null;
+      underTotalCoins = 0;
+    }
+    inUnder = false; pipeCd = 0; underCoinsGot = 0; underReturnPos = null; underReturnRespawn = null;
+  }
+
+  function resetPlayer(){
+    player = { x:respawn.x, y:respawn.y, w:PLAYER_W, h:PLAYER_H, vx:0, vy:0, onGround:false, jumps:0, face:1,
+                coyote:0, buffer:0, jumpHeld:false, landT:0, jumpT:0, walkPhase:0, standOn:null, shield:false, magnetT:0, starT:0, slowT:0, speedBoostT:0, jumpBoostT:0, gravityT:0, freezeT:0, hurtT:0, inWater:false };
+    cameraX = clampCam(camTargetOf(player.x));
+  }
+
+  // ---- v206 地下寶窟:area swap(warp pipe)----
+  function enterUnder(){
+    if (!underWorld || inUnder) return;
+    surfWorld = { platforms: platforms, coins: coins, enemies: enemies, springs: springs, movers: movers, spikes: spikes, checkpoints: checkpoints, lava: lava, items: items, goal: goal, worldWidth: worldWidth, theme: theme, totalCoins: totalCoins, boss: boss, bossEngaged: bossEngaged, bossWarned: bossWarned };
+    underReturnRespawn = respawn;
+    platforms = underWorld.platforms;
+    coins = underWorld.coins;
+    enemies = underWorld.enemies;
+    springs = underWorld.springs;
+    movers = [];
+    spikes = underWorld.spikes || [];
+    checkpoints = [];
+    lava = [];
+    items = [];
+    boss = null; bossShots.length = 0; bossEngaged = false; bossWarned = false;
+    if (bossbarEl) bossbarEl.classList.remove('show');
+    goal = null;
+    worldWidth = underWorld.width;
+    theme = underWorld.theme || 'under';
+    player.x = underWorld.spawnX; player.y = underWorld.spawnY;
+    player.vx = 0; player.vy = 0; player.onGround = false; player.standOn = null;
+    player.jumps = 0; player.coyote = 0; player.buffer = 0; player.jumpHeld = false;
+    respawn = { x: underWorld.spawnX, y: underWorld.spawnY };
+    cameraX = clampCam(camTargetOf(player.x));
+    inUnder = true;
+    pipeCd = 30;
+    spawnParticles(player.x + player.w/2, player.y + player.h/2, 12, 'poof');
+    spawnFloat(player.x + player.w/2, player.y - 26, tr('進入地下寶窟!'), '#b57ce8');
+    sfxWarp();
+    setMusicMode('cave');
+  }
+  function exitUnder(){
+    if (!inUnder || !surfWorld) return;
+    platforms = surfWorld.platforms;
+    coins = surfWorld.coins;
+    enemies = surfWorld.enemies;
+    springs = surfWorld.springs;
+    movers = surfWorld.movers;
+    spikes = surfWorld.spikes;
+    checkpoints = surfWorld.checkpoints;
+    lava = surfWorld.lava;
+    items = surfWorld.items;
+    goal = surfWorld.goal;
+    worldWidth = surfWorld.worldWidth;
+    theme = surfWorld.theme;
+    boss = surfWorld.boss;
+    bossEngaged = surfWorld.bossEngaged;
+    bossWarned = surfWorld.bossWarned;
+    bossShots.length = 0;
+    if (bossbarEl) { if (boss && !boss.dead && bossEngaged) bossbarEl.classList.add('show'); else bossbarEl.classList.remove('show'); }
+    player.x = underWorld.exitX; player.y = underWorld.exitY;
+    player.vx = 0; player.vy = 0; player.onGround = false; player.standOn = null;
+    player.jumps = 0; player.coyote = 0; player.buffer = 0; player.jumpHeld = false;
+    respawn = underReturnRespawn;
+    cameraX = clampCam(camTargetOf(player.x));
+    inUnder = false;
+    pipeCd = 30;
+    spawnParticles(player.x + player.w/2, player.y + player.h/2, 12, 'poof');
+    spawnFloat(player.x + player.w/2, player.y - 26, tr('回到地面!'), '#8ad6ff');
+    sfxWarp();
+    var mmode = (boss && !boss.dead && bossEngaged) ? 'boss' : (theme === 'lava' ? 'lava' : (theme === 'cave' ? 'cave' : 'grass'));
+    setMusicMode(mmode);
+  }
+
+  function startLevel(idx, keepScore){
+    levelIdx = idx;
+    resumeSave = null;
+    buildLevel(idx);
+    if (!keepScore) { score = 0; crumbleFalls = 0; }
+    coinsGot = 0; lives = DIFFS[diffIdx].lives;
+    for (var pq = 0; pq < particles.length; pq++) { pool.push(particles[pq]); }
+    particles.length = 0; combo = 0; comboTimer = 0; floaters.length = 0;
+    deathsThisLevel = 0;
+    stompsThisLevel = 0; maxComboThisLevel = 0; powerTypesGot = {};
+    respawn = { x: LEVELS[idx].spawnX, y: LEVELS[idx].spawnY };
+    resetPlayer();
+    acc = 0; frameCount = 0; shakeT = 0; shakeMag = 0; hitStopT = 0;
+    hideOverlay(); hideMenu();
+    hudEl.classList.remove('hide'); if (settings.touch) touchEl.classList.remove('hide');
+    updateHUD();
+    var lvName = tr(LEVELS[idx].name);
+    var openTitle = LANG === 'en' ? ('Level ' + (idx + 1) + ': ' + lvName) : ('關卡 ' + (idx + 1) + ':' + lvName);
+    var otX = player.x + player.w / 2;
+    spawnFloat(otX, player.y - 150, openTitle, '#8ad6ff', 130);
+    var recParts = [];
+    if (bestTimes[idx] > 0) recParts.push(LANG === 'en' ? ('best ' + bestTimes[idx] + 's') : ('最佳 ' + bestTimes[idx] + 's'));
+    if (coinPct[idx] > 0) recParts.push(LANG === 'en' ? ('coins ' + coinPct[idx] + '%') : ('金幣 ' + coinPct[idx] + '%'));
+    if (recParts.length > 0) spawnFloat(otX, player.y - 185, recParts.join(' · '), '#ffd700', 130);
+    if (idx === 0 && !tutSeen) {
+      tutSeen = true;
+      var tx = player.x + player.w / 2;
+      spawnFloat(tx, player.y - 56, tr('← → 移動'), '#8ad6ff', 100);
+      spawnFloat(tx, player.y - 88, tr('↑ 跳躍(可二段跳)'), '#8ad6ff', 100);
+      spawnFloat(tx, player.y - 120, tr('採金幣得分!'), '#ffd700', 100);
+      saveSave();
+    }
+    state = 'play';
+    musicStart();
+  }
+
+  function loseLife(msg){
+    deathsThisLevel++;
+    sfxHurt(); addShake(6); hitStop(8); buzz(80);
+    spawnParticles(player.x + player.w/2, player.y + player.h/2, 10, 'hurt');
+    spawnParticles(player.x + player.w/2, player.y + player.h/2, 6, 'puff');
+    combo = 0; comboTimer = 0;
+    lives--; updateHUD();
+    if (lives <= 0) { endGame(tr('遊戲結束'), msg || tr('愛心用完了,再試一次吧!')); }
+    else { resetPlayer(); player.hurtT = RESPAWN_GRACE; }
+  }
+  function takeDamage(msg){
+    if (player.starT > 0 || player.hurtT > 0) return;
+    if (player.shield) {
+      player.shield = false; player.hurtT = 48;
+      sfxHurt(); addShake(5); hitStop(8); buzz(80);
+      spawnParticles(player.x + player.w/2, player.y + player.h/2, 10, 'poof');
+      spawnFloat(player.x + player.w/2, player.y - 10, tr('護盾破碎!'), '#4fd0e8');
+      updateHUD();
+      return;
+    }
+    loseLife(msg);
+  }
+
+  function endGame(title, msg){
+    resumeSave = { idx: levelIdx };
+    var isScoreRecord = score > bestScore;
+    var scoreRecMsg = isScoreRecord ? (LANG === 'en' ? ' New score record!' : ' 新得分紀錄!') : '';
+    saveBest(); updateHUD(); musicStop();
+    state = 'over';
+    showOverlay(title, msg + '\n' + (LANG === 'en' ? 'Score ' + score + ' (personal best ' + bestScore + ').' + scoreRecMsg : '得分 ' + score + '(歷史最佳 ' + bestScore + ')。' + scoreRecMsg) + '\n' + runStatsMsg(), tr('重新開始'), tr('返回主選單'), goMenu);
+  }
+
+  function winLevel(){
+    var isPerfect = deathsThisLevel === 0 && totalCoins > 0 && coinsGot >= totalCoins;
+    score += 100;
+    if (isPerfect) score += 50;
+    var isScoreRecord = score > bestScore;
+    var scoreRecMsg = '';
+    unlockAch('first_clear');
+    if (deathsThisLevel === 0) unlockAch('no_hurt');
+    if (coinsGot >= totalCoins) unlockAch('coin_master');
+    if (isPerfect) unlockAch('perfect_clear');
+    if (diffIdx === 2) unlockAch('hard_clear');
+    if (lives === 1) unlockAch('close_call');
+    spawnParticles(goal.x + goal.w/2, goal.y + 20, 14, 'sparkle');
+    sfxWin(); addShake(3); musicStop();
+    if (isPerfect) { spawnParticles(goal.x + goal.w / 2, goal.y, 24, 'sparkle'); spawnFloat(goal.x + goal.w / 2, goal.y - 20, tr('完美過關!'), '#ffd700'); }
+    var runSecs = Math.round(frameCount / 60);
+    if (runSecs <= 45) unlockAch('speedrun');
+    var isRecord = bestTimes[levelIdx] === 0 || runSecs < bestTimes[levelIdx];
+    if (isRecord) bestTimes[levelIdx] = runSecs;
+    var coinPctNow = totalCoins > 0 ? Math.round(coinsGot / totalCoins * 100) : 100;
+    if (coinPctNow > coinPct[levelIdx]) { coinPct[levelIdx] = coinPctNow; saveSave(); }
+    var cpAll = true; for (var ci = 0; ci < coinPct.length; ci++) { if (coinPct[ci] < 100) { cpAll = false; break; } } if (cpAll) unlockAch('coin_grandmaster');
+    var coinMsg = (LANG === 'en' ? ' Coins ' : ' 金幣 ') + coinsGot + '/' + totalCoins + ' (' + coinPctNow + '%)';
+    var timeMsg = isRecord ? (LANG === 'en' ? ' New record! Personal best time ' + runSecs + 's!' : ' 新紀錄!個人最佳時間 ' + runSecs + ' 秒!') : (bestTimes[levelIdx] > 0 ? (LANG === 'en' ? ' Best time: ' + bestTimes[levelIdx] + 's.' : ' 最佳時間 ' + bestTimes[levelIdx] + ' 秒。') : '');
+    var perfectMsg = isPerfect ? (LANG === 'en' ? '\nPerfect Clear! Bonus +50!' : '\n完美過關!額外獎勵 +50 分!') : '';
+    if (levelIdx < LEVELS.length - 1) {
+      if (unlocked < levelIdx + 2) { unlocked = levelIdx + 2; saveUnlocked(); }
+      saveBest(); updateHUD();
+      state = 'clear';
+      scoreRecMsg = isScoreRecord ? (LANG === 'en' ? ' New score record!' : ' 新得分紀錄!') : '';
+      showOverlay(tr('過關啦!'), (LANG === 'en' ? 'You reached the flag in ' + tr(LEVELS[levelIdx].name) + '! Score ' + score + ' (personal best ' + bestScore + '). Next: ' + tr(LEVELS[levelIdx+1].name) + '!' + scoreRecMsg : '你抵達了' + LEVELS[levelIdx].name + '的旗幟!得分 ' + score + '(歷史最佳 ' + bestScore + ')。準備進入' + LEVELS[levelIdx+1].name + '!' + scoreRecMsg) + timeMsg + coinMsg + '\n' + runStatsMsg() + perfectMsg, tr('下一關'), tr('重玩本關'), function(){ startLevel(levelIdx, false); }, tr('返回主選單'), goMenu);
+    } else {
+      score += 150;
+      isScoreRecord = score > bestScore;
+      unlocked = LEVELS.length; saveUnlocked();
+      unlockAch('all_clear');
+      saveBest(); updateHUD();
+      state = 'allclear';
+      scoreRecMsg = isScoreRecord ? (LANG === 'en' ? ' New score record!' : ' 新得分紀錄!') : '';
+      var coinAvg = 0; for (var ca = 0; ca < coinPct.length; ca++) { coinAvg += coinPct[ca]; } coinAvg = Math.round(coinAvg / coinPct.length);
+      var timeSum = 0; for (var tb = 0; tb < bestTimes.length; tb++) { timeSum += bestTimes[tb]; }
+      var statsLine = (LANG === 'en' ? '\nAchievements ' + achGot.length + ' / ' + ACH.length + ' · Avg coins ' + coinAvg + '% · Best times total ' + timeSum + 's · Platforms crumbled ' + crumbleFalls : '\n成就 ' + achGot.length + ' / ' + ACH.length + ' · 六關金幣平均完成率 ' + coinAvg + '% · 最佳時間合計 ' + timeSum + ' 秒 · 平台崩塌 ' + crumbleFalls + ' 次');
+      showOverlay(tr('恭喜全破!'), (LANG === 'en' ? 'You cleared every level! Final score ' + score + ' (personal best ' + bestScore + ').' + scoreRecMsg + '\n' : '你完成了所有關卡!最終得分 ' + score + '(歷史最佳 ' + bestScore + ')。' + scoreRecMsg + '\n') + timeMsg + coinMsg + runStatsMsg() + perfectMsg + statsLine, tr('返回主選單'), tr('再玩一次'), function(){ startLevel(levelIdx, false); });
+    }
+  }
+
+  function togglePause(){
+    if (state === 'play') { state = 'pause'; musicStop(); showOverlay(tr('暫停中'), tr('按 P / Esc 或點按鈕繼續遊戲') + '\n' + tr('難度:') + DIFFS[diffIdx].name + '\n' + tr('生命:') + lives + '\n' + (LANG === 'en' ? 'Score ' + score + ' (personal best ' + bestScore + ')' : '得分 ' + score + '(歷史最佳 ' + bestScore + ')') + '\n' + runStatsMsg(), tr('繼續'), tr('重新開始'), function(){ startLevel(levelIdx, false); }, tr('返回主選單'), goMenu); }
+    else if (state === 'pause') { state = 'play'; hideOverlay(); musicStart(); }
+  }
+
+  function goMenu(){
+    musicStop(); player = null;
+    state = 'menu'; menuView = 'title';
+    buildMenu(); showMenu(); hideOverlay();
+  }
+
+  function step(){
+    if (state !== 'play') return;
+    frameCount++;
+    if (player.landT > 0) player.landT--;
+    if (player.jumpT > 0) player.jumpT--;
+    if (comboTimer > 0) { comboTimer--; if (comboTimer === 0) combo = 0; }
+    if (player.starT > 0) player.starT--;
+    if (player.magnetT > 0) player.magnetT--;
+    if (player.slowT > 0) player.slowT--;
+    if (player.speedBoostT > 0) player.speedBoostT--;
+    if (player.jumpBoostT > 0) player.jumpBoostT--;
+    if (player.gravityT > 0) player.gravityT--;
+    if (player.freezeT > 0) player.freezeT--;
+    if (player.hurtT > 0) player.hurtT--;
+    if (shakeT > 0) { shakeT--; if (shakeT === 0) shakeMag = 0; }
+    if (pipeCd > 0) pipeCd--;
+    player.inWater = false;
+    if (!inUnder && waterZones.length) { for (var wi = 0; wi < waterZones.length; wi++) { if (rects(player, waterZones[wi])) { player.inWater = true; break; } } }
+
+    // 移動平台更新
+    var i;
+    for (i = 0; i < movers.length; i++) {
+      var m = movers[i];
+      m.prevX = m.x; m.prevY = m.y;
+      if (m.axis === 'x') {
+        m.x += m.dir * m.speed;
+        if (m.x <= m.min || m.x >= m.max) { m.dir *= -1; m.x = clamp(m.x, m.min, m.max); }
+      } else {
+        m.y += m.dir * m.speed;
+        if (m.y <= m.min || m.y >= m.max) { m.dir *= -1; m.y = clamp(m.y, m.min, m.max); }
+      }
+    }
+    // 載著玩家
+    if (player.standOn) {
+      var sm = player.standOn;
+      player.x += (sm.x - sm.prevX);
+      player.y += (sm.y - sm.prevY);
+    }
+
+    // 水平輸入
+    var target = 0;
+    var speedLimit = player.speedBoostT > 0 ? SPEED_BOOST : MAX_SPEED;
+    if (keys.left || gp.left) { target = -speedLimit; player.face = -1; }
+    else if (keys.right || gp.right) { target = speedLimit; player.face = 1; }
+    if (player.vx < target) { player.vx = Math.min(player.vx + ACCEL, target); }
+    else if (player.vx > target) { player.vx = Math.max(player.vx - DECEL, target); }
+
+    // 跳躍:緩衝 + 土狼時間 + 二段跳
+    if (keys.jumpPressed || gp.jumpPressed) { player.buffer = BUFFER; keys.jumpPressed = false; gp.jumpPressed = false; }
+    else if (player.buffer > 0) { player.buffer--; }
+    var grounded = player.onGround || player.coyote > 0;
+    if (player.buffer > 0 && (player.inWater || grounded || player.jumps < MAX_JUMPS)) {
+      var jumpPower = player.inWater ? SWIM_POWER : (player.jumpBoostT > 0 ? JUMP_BOOST : JUMP);
+      player.vy = -jumpPower; if (!player.inWater) player.jumps++; player.buffer = 0; player.coyote = 0;
+      player.jumpT = 10; player.jumpHeld = true;
+      spawnParticles(player.x + player.w/2, player.inWater ? player.y + player.h/2 : player.y + player.h, player.inWater ? 5 : 6, player.inWater ? 'splash' : 'puff');
+      sfxJump();
+    }
+    if (player.jumpHeld && !(keys.jump || gp.jump)) { player.jumpHeld = false; if (player.vy < 0) { player.vy *= JUMP_CUT; } }
+
+    // 水平移動 + 碰撞(平台 + 移動平台)
+    player.x += player.vx;
+    for (i = 0; i < platforms.length; i++) { var p = platforms[i]; if (!p.gone && rects(player, p)) { if (player.vx > 0) player.x = p.x - player.w; else if (player.vx < 0) player.x = p.x + p.w; player.vx = 0; } }
+    for (i = 0; i < movers.length; i++) { var mv = movers[i]; if (rects(player, mv) && player.standOn !== mv) { if (player.vx > 0) player.x = mv.x - player.w; else if (player.vx < 0) player.x = mv.x + mv.w; player.vx = 0; } }
+    if (player.x < 0) player.x = 0;
+    if (player.x > worldWidth - player.w) player.x = worldWidth - player.w;
+
+    // 垂直移動 + 碰撞
+    var impact = player.vy;
+    player.y += player.vy;
+    var grav = player.inWater ? SWIM_GRAV : (player.gravityT > 0 ? GRAVITY_LOW : GRAVITY);
+    player.vy += grav;
+    if (player.vy > (player.inWater ? SWIM_MAX_FALL : MAX_FALL)) player.vy = (player.inWater ? SWIM_MAX_FALL : MAX_FALL);
+    var wasOn = player.onGround;
+    player.onGround = false;
+    player.standOn = null;
+    for (i = 0; i < platforms.length; i++) { var q = platforms[i]; if (!q.gone && rects(player, q)) { if (player.vy > 0) { player.y = q.y - player.h; if (q.bounce) { player.vy = -BOUNCE_POWER; player.jumps = 0; player.jumpHeld = false; player.onGround = false; spawnParticles(player.x + player.w/2, q.y, 8, 'spring'); sfxSpring(); addShake(2); } else { player.vy = 0; player.onGround = true; player.jumps = 0; if (!wasOn && impact > 4) { player.landT = 10; spawnParticles(player.x + player.w/2, player.y + player.h, 7, 'dust'); } } } else if (player.vy < 0) { player.y = q.y + q.h; player.vy = 0; } } }
+    for (i = 0; i < movers.length; i++) { var nv = movers[i]; if (rects(player, nv)) { if (player.vy > 0) { player.y = nv.y - player.h; player.vy = 0; player.onGround = true; player.jumps = 0; player.standOn = nv; if (!wasOn && impact > 4) { player.landT = 10; spawnParticles(player.x + player.w/2, player.y + player.h, 7, 'dust'); } } else if (player.vy < 0) { player.y = nv.y + nv.h; player.vy = 0; } } }
+
+    for (i = 0; i < platforms.length; i++) { var q = platforms[i]; if (!q.crumble) continue; if (q.gone) { if (--q.respT <= 0) { q.gone = false; q.touchT = 0; } } else if (player.x < q.x + q.w && player.x + player.w > q.x && player.y + player.h > q.y - 6 && player.y < q.y + q.h) { q.touchT++; if (q.touchT >= (DIFFS[diffIdx].crumbleF || CRUMBLE_FRAMES)) { q.gone = true; q.respT = CRUMBLE_RESPAWN; spawnParticles(q.x + q.w / 2, q.y + q.h / 2, 10, 'poof'); sfxCrumble(); crumbleFalls++; } } else if (q.touchT > 0) { q.touchT--; } }
+    // ---- v216 閃爍平台:依計時器週期性消失與復現 ----
+    for (i = 0; i < platforms.length; i++) { var blq = platforms[i]; if (!blq.blink) continue; if (blq.gone) { if (--blq.respT <= 0) { blq.gone = false; blq.blinkT = 0; } } else { if (++blq.blinkT >= BLINK_ON) { blq.gone = true; blq.respT = BLINK_OFF; spawnParticles(blq.x + blq.w / 2, blq.y + blq.h / 2, 8, 'poof'); } } }
+    // 土狼時間
+    if (player.onGround) { player.coyote = COYOTE; }
+    else if (player.coyote > 0) { player.coyote--; }
+    if (player.onGround && Math.abs(player.vx) > 0.2) { player.walkPhase += 0.22; }
+    // ---- v213 輸送帶:站在輸送带上時受水平推送 ----
+    for (i = 0; i < platforms.length; i++) { var cvp = platforms[i]; if (cvp.conveyor && player.onGround && player.x + player.w > cvp.x && player.x < cvp.x + cvp.w && Math.abs(player.y + player.h - cvp.y) < 6) { player.x += cvp.conveyor; } }
+    // ---- v214 風帶:處於風帶範圍內時受水平風力推送(含空中、僅地表世界)----
+    if (!inUnder) { for (i = 0; i < windZones.length; i++) { var wzv = windZones[i]; if (rects(player, wzv)) { player.x += wzv.power; } } }
+
+    // 彈簧床
+    for (i = 0; i < springs.length; i++) {
+      var sp = springs[i];
+      if (sp.anim > 0) sp.anim--;
+      if (rects(player, sp) && player.vy >= 0 && (player.y + player.h) < sp.y + sp.h) {
+        player.vy = -SPRING_POWER; player.jumps = 0; player.jumpHeld = false;
+        player.onGround = false; player.standOn = null;
+        sp.anim = 12;
+        spawnParticles(player.x + player.w/2, sp.y, 8, 'spring');
+        sfxSpring(); addShake(2);
+      }
+    }
+
+    // 尖刺
+    for (i = 0; i < spikes.length; i++) { var sk = spikes[i]; if (rects(player, sk)) { takeDamage(tr('碰到尖刺!')); return; } }
+
+    // 熔岩
+    for (i = 0; i < lava.length; i++) { var lv = lava[i]; if (rects(player, lv)) { takeDamage(tr('掉進熔岩!')); return; } }
+
+    // 存檔點
+    for (i = 0; i < checkpoints.length; i++) {
+      var cp = checkpoints[i];
+      if (!cp.active && rects(player, cp)) {
+        cp.active = true;
+        respawn = { x: cp.x - 8, y: cp.y + cp.h - PLAYER_H };
+        spawnParticles(cp.x + cp.w/2, cp.y + 20, 10, 'sparkle');
+        sfxCheckpoint();
+        spawnFloat(cp.x + cp.w/2, cp.y - 10, tr('存檔點!'), '#8ad6ff');
+      }
+    }
+
+    // v206 水管(地下道)
+    if (pipeCd <= 0) {
+      if (!inUnder) {
+        for (i = 0; i < pipes.length; i++) {
+          var pp = pipes[i];
+          if (rects(player, pp) && player.vy > 0.4 && (player.y + player.h) > pp.y + 10) { enterUnder(); return; }
+        }
+      } else if (underWorld && underWorld.exitPipe) {
+        if (rects(player, underWorld.exitPipe)) { exitUnder(); return; }
+      }
+    }
+
+    // 敵人
+    for (i = 0; i < enemies.length; i++) {
+      var en = enemies[i];
+      if (en.dead) continue;
+      if (player && player.freezeT > 0) continue;
+      if (en.type === 'walker') {
+        en.x += en.dir * ENEMY_SPEED * enemyMul;
+        if (en.x < en.x1 || en.x + en.w > en.x2) en.dir *= -1;
+      } else if (en.type === 'hopper') {
+        en.timer++;
+        if (en.timer >= HOPPER_EVERY) { en.timer = 0; en.vy = -HOPPER_JUMP; }
+        en.x += en.dir * HOPPER_SPEED * enemyMul;
+        if (en.x < en.x1 || en.x + en.w > en.x2) en.dir *= -1;
+        en.y += en.vy; en.vy += GRAVITY;
+        if (en.vy >= 0 && en.y >= en.baseY) { en.y = en.baseY; en.vy = 0; }
+      } else if (en.type === 'flyer') {
+        en.phase += 0.07;
+        en.x += en.dir * 1.2 * enemyMul;
+        if (en.x < en.x1 || en.x + en.w > en.x2) { en.dir *= -1; en.x = clamp(en.x, en.x1, en.x2 - en.w); }
+        en.y = en.baseY + Math.sin(en.phase) * en.amp;
+      } else if (en.type === 'charger') {
+        var pdx = (player.x + player.w / 2) - (en.x + en.w / 2);
+        var near = Math.abs(pdx) < 280 && Math.abs(player.y - en.y) < 90;
+        en.charge = near;
+        if (near) { en.dir = pdx >= 0 ? 1 : -1; en.x += en.dir * 3.0 * enemyMul; }
+        else { en.x += en.dir * ENEMY_SPEED * enemyMul; }
+        if (en.x < en.x1 || en.x + en.w > en.x2) { en.dir *= -1; en.x = clamp(en.x, en.x1, en.x2 - en.w); }
+      }
+      if (rects(player, en)) {
+        if (player.starT > 0) {
+          en.dead = true;
+          combo++; comboTimer = 100; comboFx(combo, player.x, player.y);
+          stompsThisLevel++; if (combo > maxComboThisLevel) maxComboThisLevel = combo;
+          var smult = Math.min(4, 1 + Math.floor((combo - 1) / 4));
+          if (combo >= 10) unlockAch('combo_king');
+          if (combo >= 15) unlockAch('combo_master');
+          var sgain = 20 * smult;
+          score += sgain; updateHUD();
+          spawnFloat(en.x + en.w / 2, en.y - 6, '+' + sgain + (smult > 1 ? ' x' + smult : ''), '#ffd700');
+          spawnParticles(en.x + en.w / 2, en.y + en.h / 2, 10, 'star');
+          sfxStomp(); addShake(2); hitStop(3);
+        } else if (en.type === 'spiker') {
+          spawnParticles(player.x + player.w/2, player.y + player.h/2, 8, 'hurt');
+          takeDamage(tr('碰到刺球!')); return;
+        }
+        if (player.vy > 0 && (player.y + player.h) < (en.y + en.h/2 + 10)) {
+          en.dead = true;
+          combo++; comboTimer = 100; comboFx(combo, player.x, player.y);
+          stompsThisLevel++; if (combo > maxComboThisLevel) maxComboThisLevel = combo;
+          var mult = Math.min(4, 1 + Math.floor((combo - 1) / 4));
+          if (combo >= 10) unlockAch('combo_king');
+          if (combo >= 15) unlockAch('combo_master');
+          var gain = (en.type === 'hopper' || en.type === 'flyer' ? 25 : (en.type === 'charger' ? 30 : 20)) * mult;
+          score += gain; updateHUD();
+          spawnFloat(en.x + en.w / 2, en.y - 6, '+' + gain + (mult > 1 ? ' x' + mult : ''), '#ffd700');
+          player.vy = -7; player.jumps = 0; player.jumpHeld = false;
+          spawnParticles(en.x + en.w/2, en.y + en.h/2, 10, 'poof');
+          sfxStomp(); addShake(3); hitStop(3);
+        } else {
+          spawnParticles(player.x + player.w/2, player.y + player.h/2, 8, 'hurt');
+          takeDamage(tr('碰到敵人!')); return;
+        }
+      }
+    }
+
+    // 王戰(熔岩巨像)
+    if (boss && !boss.dead) {
+      if (!bossWarned && player.x + player.w > boss.x - 760) {
+        bossWarned = true;
+        spawnFloat(player.x + player.w / 2, player.y - 44, tr('熔岩巨像在前方的競技場!'), '#ff7a3c', 90);
+        sfxWarn();
+      }
+      if (!bossEngaged && player.x + player.w > boss.x - 460) {
+        bossEngaged = true;
+        bossLabelEl.textContent = tr(boss.name) + ' ' + boss.hp + '/' + boss.maxHp;
+        bossFillEl.style.width = '100%';
+        bossFillEl.style.background = '';
+        bossbarEl.classList.add('show');
+        setMusicMode('boss');
+        spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, 20, 'boss');
+        addShake(5);
+        boss.shootT = 70;
+      }
+      if (boss.hurtT > 0) boss.hurtT--;
+      boss.dir = (player.x + player.w / 2 < boss.x + boss.w / 2) ? -1 : 1;
+      var rageMul = boss.rage ? 1.4 : 1;
+      boss.x += boss.dir * 0.85 * enemyMul * rageMul;
+      boss.x = clamp(boss.x, boss.x1, boss.x2);
+      boss.shootT--;
+      if (boss.shootT <= 0 && bossEngaged) {
+        boss.shootT = boss.rage ? 50 : 82;
+        var bsx = boss.x + boss.w / 2, bsy = boss.y + 26;
+        var bdx = (player.x + player.w / 2) - bsx, bdy = (player.y + player.h / 2) - bsy;
+        var bdl = Math.sqrt(bdx * bdx + bdy * bdy) || 1;
+        var bspd = boss.rage ? 3.1 : 2.6;
+        bossShots.push({ x: bsx, y: bsy, vx: bdx / bdl * bspd, vy: bdy / bdl * bspd, life: 160 });
+        if (boss.rage) {
+          var rang = Math.atan2(bdy, bdx) + 0.38;
+          bossShots.push({ x: bsx, y: bsy, vx: Math.cos(rang) * bspd, vy: Math.sin(rang) * bspd, life: 160 });
+        }
+        spawnParticles(bsx, bsy, boss.rage ? 9 : 5, 'lava');
+      }
+      if (rects(player, boss)) {
+        if (player.vy > 0 && (player.y + player.h) < (boss.y + boss.h * 0.45) + 18) {
+          if (boss.hurtT <= 0) {
+            boss.hp--; boss.hurtT = 42;
+            stompsThisLevel++;
+            sfxBossHit(); addShake(4); hitStop(5);
+            spawnParticles(boss.x + boss.w / 2, boss.y + 20, 12, 'boss');
+            player.vy = -8; player.jumps = 0; player.jumpHeld = false;
+            if (boss.hp <= 0) {
+              boss.dead = true;
+              score += 500; updateHUD();
+              spawnFloat(boss.x + boss.w / 2, boss.y - 10, tr('+500 巨像崩倒!'), '#ff9a4c');
+              spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, 26, 'boss');
+              spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, 16, 'sparkle');
+              sfxBossDie(); addShake(8);
+              unlockAch('boss_slayer');
+              bossbarEl.classList.remove('show');
+              setMusicMode(theme === 'cave' ? 'cave' : (theme === 'lava' ? 'lava' : 'grass'));
+            } else {
+              bossFillEl.style.width = (boss.hp / boss.maxHp * 100) + '%'; bossLabelEl.textContent = tr(boss.name) + ' ' + boss.hp + '/' + boss.maxHp;
+              spawnFloat(boss.x + boss.w / 2, boss.y - 8, tr('巨像 ') + boss.hp + '/' + boss.maxHp, '#ffd700');
+              if (boss.hp <= 1 && !boss.rage) {
+                boss.rage = true;
+                boss.shootT = 26;
+                bossLabelEl.textContent = tr(boss.name) + ' ' + boss.hp + '/' + boss.maxHp + (LANG === 'en' ? ' (ENRAGED)' : '(憤怒)');
+                bossFillEl.style.background = 'linear-gradient(90deg,#ff3020,#7e0c0c)';
+                spawnFloat(boss.x + boss.w / 2, boss.y - 26, tr('巨像進入憤怒狀態!'), '#ff5670');
+                spawnParticles(boss.x + boss.w / 2, boss.y + boss.h / 2, 18, 'boss');
+                addShake(6); sfxBossHit();
+              }
+            }
+          }
+        } else if (boss.hurtT <= 0) {
+          spawnParticles(player.x + player.w / 2, player.y + player.h / 2, 8, 'hurt');
+          takeDamage(tr('被熔岩巨像撞上!')); return;
+        }
+      }
+    }
+    // 熔岩彈
+    for (i = bossShots.length - 1; i >= 0; i--) {
+      var bs = bossShots[i];
+      bs.x += bs.vx; bs.y += bs.vy; bs.life--;
+      if (bs.life <= 0 || bs.x < -60 || bs.x > worldWidth + 60 || bs.y > H + 60) { bossShots.splice(i, 1); continue; }
+      if (rects(player, { x: bs.x - 9, y: bs.y - 9, w: 18, h: 18 })) {
+        bossShots.splice(i, 1);
+        spawnParticles(bs.x, bs.y, 8, 'hurt');
+        takeDamage(tr('被熔岩彈擊中!')); return;
+      }
+    }
+
+    // 金幣
+    for (i = 0; i < coins.length; i++) {
+      var co = coins[i];
+      if (co.got) continue;
+      var dx = (player.x + player.w/2) - co.x, dy = (player.y + player.h/2) - co.y;
+      if (player.magnetT > 0 && dx*dx + dy*dy < 25600) { co.x += dx * 0.12; co.y += dy * 0.12; dx = (player.x + player.w/2) - co.x; dy = (player.y + player.h/2) - co.y; }
+      if (dx*dx + dy*dy < (co.r + 22) * (co.r + 22)) {
+        co.got = true;
+        if (inUnder) {
+          underCoinsGot++;
+          score += 25; updateHUD();
+          spawnFloat(co.x, co.y - 12, tr('地下寶藏 +25!'), '#ffd700');
+          spawnParticles(co.x, co.y, 8, 'star');
+          sfxCoin(1);
+          if (underTotalCoins > 0 && underCoinsGot >= underTotalCoins) { score += 100; updateHUD(); spawnFloat(player.x + player.w/2, player.y - 30, tr('地下寶窟全收集!'), '#ffd700', 90); spawnParticles(player.x + player.w / 2, player.y, 12, 'sparkle'); sfxCombo(); }
+        } else {
+          coinsGot++;
+          combo++; comboTimer = 100; comboFx(combo, player.x, player.y);
+          if (combo > maxComboThisLevel) maxComboThisLevel = combo;
+          var cmult = Math.min(4, 1 + Math.floor((combo - 1) / 4));
+          var cgain = co.bonus ? 25 : 5 * cmult;
+          score += cgain; updateHUD();
+          if (coinsGot >= 15) unlockAch('coin_surge');
+          spawnFloat(co.x, co.y - 12, co.bonus ? tr('+25 隱藏幣!') : (combo > 1 ? tr('連擊') + ' ' + combo + ' +' + cgain : '+' + cgain), co.bonus ? '#ffd700' : '#ffe08a');
+          if (combo >= 10) unlockAch('combo_king');
+          if (combo >= 15) unlockAch('combo_master');
+          spawnParticles(co.x, co.y, 8, co.bonus ? 'star' : 'sparkle');
+          sfxCoin(combo);
+          if (totalCoins > 0 && coinsGot >= totalCoins) { spawnFloat(player.x + player.w/2, player.y - 30, tr('全部金幣收集!'), '#ffd700', 90); spawnParticles(player.x + player.w / 2, player.y, 12, 'sparkle'); sfxCombo(); }
+        }
+      }
+    }
+
+    // 道具拾取
+    for (i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it.got) continue;
+      if (rects(player, { x:it.x - 15, y:it.y - 15, w:30, h:30 })) {
+        it.got = true;
+        unlockAch('power_up');
+        powerTypesGot[it.type] = true;
+        if (Object.keys(powerTypesGot).length === 8) unlockAch('power_all');
+        sfxPowerup(); addShake(2);
+        spawnParticles(it.x, it.y, 10, it.type === 'star' ? 'star' : (it.type === 'magnet' ? 'spring' : 'poof'));
+        if (it.type === 'shield') { player.shield = true; spawnFloat(it.x, it.y - 14, tr('護盾!'), '#4fd0e8'); }
+        else if (it.type === 'magnet') { player.magnetT = 600; spawnFloat(it.x, it.y - 14, tr('磁鐵 10 秒!'), '#ffd24a'); }
+        else if (it.type === 'slow') { player.slowT = 300; spawnFloat(it.x, it.y - 14, tr('時間減速 5 秒!'), '#a8d8ff'); }
+        else if (it.type === 'speed') { player.speedBoostT = 420; spawnFloat(it.x, it.y - 14, tr('加速 7 秒!'), '#ff6b35'); }
+        else if (it.type === 'jump') { player.jumpBoostT = 360; spawnFloat(it.x, it.y - 14, tr('跳躍強化 6 秒!'), '#9d4edd'); }
+        else if (it.type === 'gravity') { player.gravityT = 480; spawnFloat(it.x, it.y - 14, tr('低重力 8 秒!'), '#7ff0e0'); }
+        else if (it.type === 'freeze') { player.freezeT = 300; spawnFloat(it.x, it.y - 14, tr('凍結 5 秒!'), '#8fd8ff'); }
+        else { player.starT = 480; spawnFloat(it.x, it.y - 14, tr('無敵 8 秒!'), '#ffd700'); }
+        updateHUD();
+      }
+    }
+    // 旗幟
+    if (goal && rects(player, goal)) { winLevel(); return; }
+
+    // 掉出畫面
+    if (player.y > H + 160) {
+      if (inUnder && underWorld) {
+        player.x = underWorld.spawnX; player.y = underWorld.spawnY; player.vx = 0; player.vy = 0;
+        player.onGround = false; player.standOn = null; player.jumps = 0; player.coyote = 0; player.buffer = 0; player.jumpHeld = false;
+        cameraX = clampCam(camTargetOf(player.x));
+        spawnParticles(player.x + player.w/2, player.y + player.h/2, 8, 'poof');
+        spawnFloat(player.x + player.w/2, player.y - 20, tr('回到地下入口!'), '#b57ce8');
+        sfxWarp();
+      } else {
+        loseLife(tr('掉下去了!'));
+      }
+      return;
+    }
+
+    // 粒子
+    for (var k = particles.length - 1; k >= 0; k--) {
+      var pa = particles[k];
+      pa.x += pa.vx; pa.y += pa.vy; pa.vy += 0.06; pa.life--;
+      if (pa.life <= 0) { pool.push(pa); particles.splice(k, 1); }
+    }
+    for (var f = floaters.length - 1; f >= 0; f--) {
+      var fl = floaters[f];
+      fl.life--;
+      if (fl.life <= 0) { floaters.splice(f, 1); }
+    }
+
+    // 鏡頭:速度預覽 + 距離自適應緩動
+    var look = clamp(player.vx * 14, -90, 90);
+    var camTarget = camTargetOf(player.x) + look;
+    var d = Math.abs(camTarget - cameraX);
+    var ease = d > 260 ? 0.22 : (d > 90 ? 0.14 : 0.09);
+    cameraX += (camTarget - cameraX) * ease;
+    cameraX = clampCam(cameraX);
+  }
+
+
+  // ---- 選單 ----
+  function makeBtn(text, cls, onclick){
+    var b = document.createElement('button');
+    b.className = 'btn' + (cls ? ' ' + cls : '');
+    b.textContent = text;
+    b.addEventListener('click', function(){ ensureAudio(); sfxClick(); onclick(); });
+    menuButtons.push(b);
+    return b;
+  }
+  function menuFocusApply(){
+    for (var i = 0; i < menuButtons.length; i++) { menuButtons[i].classList.toggle('focus', i === menuFocus); }
+  }
+  function buildMenu(){
+    menuBody.innerHTML = '';
+    menuButtons = [];
+    menuFocus = 0;
+    if (menuView === 'title') {
+      var h = document.createElement('h2'); h.textContent = tr('跳跳勇者'); menuBody.appendChild(h);
+      var p = document.createElement('p');
+      p.textContent = LANG === 'en' ? 'Six levels: Grasslands, Cave, Sky, Ice Fields, Desert and Lava. Stomp enemies, collect coins, dodge spikes and spiky balls, leap over lava pools, and ride springs and moving platforms. Touch a checkpoint flag and you respawn there after dying; reach the goal flag to clear the level! Shield, Magnet and Invincibility Star items are hidden inside, plus bonus coins worth +25 hiding in mid-air!' : '六關冒險:草原、洞窟、天空、冰原、大漠、熔岩。踩敵人、收集金幣、避開尖刺與刺球,跳過熔岩池,利用彈簧床與移動平台,抵達存檔點後死亡會從那裏重生,到達旗幟即過關!關卡內藏著護盾、磁鐵與無敵星星道具,空中還藏著 +25 高分的隱藏金幣!';
+      menuBody.appendChild(p);
+      var pProg = document.createElement('p');
+      pProg.textContent = LANG === 'en' ? 'Adventure progress: ' + unlocked + ' / ' + LEVELS.length + ' levels unlocked · ' + achGot.length + ' / ' + ACH.length + ' achievements' : '冒險進度:已解鎖 ' + unlocked + ' / ' + LEVELS.length + ' 關 · 成就 ' + achGot.length + ' / ' + ACH.length;
+      menuBody.appendChild(pProg);
+      var row = document.createElement('div'); row.className = 'btnrow';
+      if (resumeSave && resumeSave.idx >= 0 && resumeSave.idx < LEVELS.length) { row.appendChild(makeBtn(LANG === 'en' ? 'Continue - Level ' + (resumeSave.idx + 1) : '繼續遊戲 第' + (resumeSave.idx + 1) + '關', '', function(){ startLevel(resumeSave.idx, false); })); }
+      row.appendChild(makeBtn(tr('開始遊戲'), '', function(){ startLevel(0, false); }));
+      row.appendChild(makeBtn(tr('選擇關卡'), 'alt', function(){ menuView = 'select'; buildMenu(); }));
+      row.appendChild(makeBtn(tr('操作說明'), 'alt', function(){ menuView = 'help'; buildMenu(); }));
+      menuBody.appendChild(row);
+      var rowD = document.createElement('div'); rowD.className = 'btnrow';
+      for (var d = 0; d < DIFFS.length; d++) { rowD.appendChild(makeBtn(DIFFS[d].name + (d === diffIdx ? ' ●' : ''), d === diffIdx ? '' : 'alt', (function(di){ return function(){ diffIdx = di; enemyMul = DIFFS[di].spd; saveDiff(); buildMenu(); }; })(d))); }
+      menuBody.appendChild(rowD);
+      var rowA = document.createElement('div'); rowA.className = 'btnrow';
+      rowA.appendChild(makeBtn(tr('成就'), 'alt', function(){ menuView = 'ach'; buildMenu(); }));
+      rowA.appendChild(makeBtn(tr('關於'), 'alt', function(){ menuView = 'about'; buildMenu(); }));
+      rowA.appendChild(makeBtn(tr('致謝'), 'alt', function(){ menuView = 'credits'; buildMenu(); }));
+      menuBody.appendChild(rowA);
+      var rowS = document.createElement('div'); rowS.className = 'btnrow';
+      rowS.appendChild(makeBtn(tr('設定'), 'alt', function(){ menuView = 'settings'; buildMenu(); }));
+      menuBody.appendChild(rowS);
+    } else if (menuView === 'settings') {
+      var hS = document.createElement('h2'); hS.textContent = tr('設定'); menuBody.appendChild(hS);
+      var pS = document.createElement('p'); pS.textContent = tr('設定會自動存檔,重啟後仍然保留。'); menuBody.appendChild(pS);
+      var rowT = document.createElement('div'); rowT.className = 'btnrow';
+      var sOpts = [
+        { k: 'shake', label: '畫面震動' },
+        { k: 'colorblind', label: '色盲輔助配色' },
+        { k: 'touch', label: '觸控按鈕' }
+      ];
+      for (var oi = 0; oi < sOpts.length; oi++) {
+        (function(o){
+          rowT.appendChild(makeBtn(tr(o.label) + (settings[o.k] ? ' ●' : ' ○'), settings[o.k] ? '' : 'alt', function(){ settings[o.k] = !settings[o.k]; saveSettings(); buildMenu(); }));
+        })(sOpts[oi]);
+      }
+      menuBody.appendChild(rowT);
+      var rowV = document.createElement('div'); rowV.className = 'btnrow';
+      var vOpts = [
+        { k: 'sfxVol', label: '音效音量', names: ['關', '低', '正常', '高', '最大'] },
+        { k: 'musicVol', label: '音樂音量', names: ['關', '低', '正常', '高', '最大'] }
+      ];
+      for (var vi = 0; vi < vOpts.length; vi++) {
+        (function(o){
+          rowV.appendChild(makeBtn(tr(o.label) + ': ' + tr(o.names[settings[o.k]]), 'alt', function(){ settings[o.k] = (settings[o.k] + 1) % 5; if (o.k === 'musicVol') { if (settings.musicVol === 0) { musicStop(); } else if (state === 'play') { musicStart(); } } saveSettings(); buildMenu(); }));
+        })(vOpts[vi]);
+      }
+      menuBody.appendChild(rowV);
+      var rowL = document.createElement('div'); rowL.className = 'btnrow';
+      rowL.appendChild(makeBtn((LANG === 'en' ? 'Language: ' : '語言: ') + (settings.lang === 'auto' ? tr('自動') : (settings.lang === 'zh' ? '中文' : 'English')), 'alt', function(){ settings.lang = settings.lang === 'auto' ? 'zh' : (settings.lang === 'zh' ? 'en' : 'auto'); saveSettings(); applyLang(); buildMenu(); }));
+      menuBody.appendChild(rowL);
+      var rowS2 = document.createElement('div'); rowS2.className = 'btnrow';
+      rowS2.appendChild(makeBtn(tr('返回'), 'alt', function(){ menuView = 'title'; buildMenu(); }));
+      menuBody.appendChild(rowS2);
+    } else if (menuView === 'ach') {
+      var hA = document.createElement('h2'); hA.textContent = tr('成就'); menuBody.appendChild(hA);
+      var pA = document.createElement('p');
+      var unA = 0; for (var ai = 0; ai < ACH.length; ai++) { if (achGot.indexOf(ACH[ai].id) >= 0) unA++; }
+      pA.textContent = tr('已解鎖') + ' ' + unA + ' / ' + ACH.length + tr('(解鎖時自動存檔)'); menuBody.appendChild(pA);
+      var listA = document.createElement('p');
+      var txtA = '';
+      for (var aj = 0; aj < ACH.length; aj++) {
+        var aA = ACH[aj]; var gotA = achGot.indexOf(aA.id) >= 0;
+        txtA += (gotA ? '★ ' : '☆ ') + tr(aA.name) + ' — ' + tr(aA.desc) + (gotA ? '' : tr('(未解鎖)')) + '\n';
+      }
+      listA.textContent = txtA; menuBody.appendChild(listA);
+      var rowAA = document.createElement('div'); rowAA.className = 'btnrow';
+      rowAA.appendChild(makeBtn(tr('返回'), 'alt', function(){ menuView = 'title'; buildMenu(); }));
+      menuBody.appendChild(rowAA);
+    } else if (menuView === 'select') {
+      var h2 = document.createElement('h2'); h2.textContent = tr('選擇關卡'); menuBody.appendChild(h2);
+      var p2 = document.createElement('p'); p2.textContent = tr('解鎖進度:') + ' ' + unlocked + ' / ' + LEVELS.length + tr('(過關即解鎖下一關)') + ' · ' + tr('難度:') + DIFFS[diffIdx].name; menuBody.appendChild(p2);
+      var row2 = document.createElement('div'); row2.className = 'btnrow';
+      for (var i = 0; i < LEVELS.length; i++) {
+        var open = (i + 1) <= unlocked;
+        var b = makeBtn(LANG === 'en' ? ('Level ' + (i+1) + ' ' + tr(LEVELS[i].name) + (open ? '' : ' 🔒') + (bestTimes[i] > 0 ? ' ✓' : '') + (bestTimes[i] > 0 ? ' · best ' + bestTimes[i] + 's' : '') + (levelBests[i] > 0 ? ' · best score ' + levelBests[i] : '') + (coinPct[i] > 0 ? ' · coins ' + coinPct[i] + '%' : '')) : ('第' + (i+1) + '關 ' + LEVELS[i].name + (open ? '' : ' 🔒') + (bestTimes[i] > 0 ? ' ✓' : '') + (bestTimes[i] > 0 ? ' · 最佳 ' + bestTimes[i] + 's' : '') + (levelBests[i] > 0 ? ' · 最佳得分 ' + levelBests[i] : '') + (coinPct[i] > 0 ? ' · 金幣 ' + coinPct[i] + '%' : '')), open ? '' : 'lock',
+          open ? (function(idx){ return function(){ startLevel(idx, false); }; })(i) : function(){});
+        row2.appendChild(b);
+      }
+      row2.appendChild(makeBtn(tr('返回'), 'alt', function(){ menuView = 'title'; buildMenu(); }));
+      menuBody.appendChild(row2);
+    } else if (menuView === 'about') {
+      var hB = document.createElement('h2'); hB.textContent = tr('關於遊戲'); menuBody.appendChild(hB);
+      var pB = document.createElement('p');
+      pB.textContent = LANG === 'en' ? 'Jump Hero is a single-player side-scrolling platformer. Every pixel is drawn with HTML5 Canvas; music and sound effects are synthesized live with the Web Audio API. All content is original - no third-party assets.' : '《跳跳勇者》是一款單人橫向卷軸跳躍動作遊戲。所有畫面皆以 HTML5 Canvas 繪製,音樂與音效由 Web Audio API 即時合成,全部為原創內容,未使用任何協力廠商素材。';
+      menuBody.appendChild(pB);
+      var pB2 = document.createElement('p'); pB2.textContent = tr('版本') + ' ' + GAME_VERSION; menuBody.appendChild(pB2);
+      var rowB = document.createElement('div'); rowB.className = 'btnrow';
+      rowB.appendChild(makeBtn(tr('返回'), 'alt', function(){ menuView = 'title'; buildMenu(); }));
+      menuBody.appendChild(rowB);
+    } else if (menuView === 'credits') {
+      var hC = document.createElement('h2'); hC.textContent = tr('致謝'); menuBody.appendChild(hC);
+      var pC = document.createElement('p');
+      pC.textContent = LANG === 'en' ? 'Jump Hero went through dozens of rounds of design, coding, testing and polishing - every mechanic, every pixel and every sound was iterated and refined. Thank you to every player whose feedback helped shape this game!' : '《跳跳勇者》經歷數十輪的設計、撰寫、測試與打磨,每個機制、每個畫面與音效都不斷迭代改進。感謝每一位提供意見的玩家,是你們的反饋讓這款遊戲持續進化!';
+      menuBody.appendChild(pC);
+      var pC2 = document.createElement('p');
+      pC2.textContent = LANG === 'en' ? 'On the tech side: all visuals are drawn live with HTML5 Canvas, and all music and sound effects are synthesized with the Web Audio API. Everything is original - no third-party art, audio or code libraries are used.' : '技術面:所有畫面以 HTML5 Canvas 即時繪製,音樂與音效由 Web Audio API 合成,全數為原創內容,沒有使用任何協力廠商的圖形、音效或程式庫。';
+      menuBody.appendChild(pC2);
+      var rowC = document.createElement('div'); rowC.className = 'btnrow';
+      rowC.appendChild(makeBtn(tr('返回'), 'alt', function(){ menuView = 'title'; buildMenu(); }));
+      menuBody.appendChild(rowC);
+    } else {
+      var h3 = document.createElement('h2'); h3.textContent = tr('操作說明'); menuBody.appendChild(h3);
+      var p3 = document.createElement('p');
+      p3.innerHTML = LANG === 'en' ? '← → or A/D: move\n↑ / W / Space: jump (double jump; release early for a shorter hop)\nStomp purple, orange or blue enemies for points; the red horned brute charges at you and dark spiky balls hurt you - jump over them!\nChain coin pickups in a row to build combos and raise the coin score multiplier (up to x4)!\nLava pools kill on contact - cross using floating rocks and moving platforms!\nBoss fight: stomp the Lava Colossus three times to defeat it, and watch out for its lava shots!\nThe yellow spring launches you higher; moving platforms carry you along.\nCracked platforms crumble after you stand on them (half a second on Normal, shorter on Hard, longer on Easy) - hop off before they give way, then rebuild after 3 seconds!\nItems: Shield blocks one hit, Magnet pulls coins for 10s, Invincibility Star lasts 8s, Time Slow halves world speed for 5s, Speed Boost runs faster for 7s, Jump Boost jumps higher for 6s, Low Gravity floats longer for 8s, Freeze stops enemies for 5s.\nTouch a small flag (checkpoint) and you respawn there after dying.\nP or Esc to pause · M sound on/off · R restart · Esc returns to the menu from result screens · touch buttons for phones and tablets' : '← → 或 A/D:移動\n↑ / W / 空白鍵:跳躍(可二段跳,放開按鍵可截斷高度)\n踩紫色/橙色/藍色敵人得分;紅色巨角怪會衝撞你,深色刺球會傷害你,跳過它!\n連續拾取金幣會累積連擊,提升金幣得分倍率(最高 x4)!\n熔岩池碰觸即死,靠浮石與移動平台跨越!\n王戰:踩「熔岩巨像」三腳才能打倒,小心它發射的熔岩彈!\n黃色彈簧床把你彈得更高;移動平台會載著你走。\n帶裂紋的平台站立一會兒後會崩塌(一般 0.5 秒,困難模式更快、簡單模式更慢),請快跳離;3 秒後自動復原。\n拾取道具:護盾擋一次傷害、磁鐵吸幣10秒、無敵星星8秒、時間減速讓世界半速5秒、加速提高移速7秒、跳躍強化跳得更高6秒、低重力漂浮更久8秒、凍結敵人停止移動5秒。\n抵達小旗幟(存檔點)後,死亡會從那裏重生。\nP 或 Esc 暫停 · M 音效開關 · R 重新開始 · 結束畫面按 Esc 返回選單 · 觸控按鈕給手機/平板';
+      menuBody.appendChild(p3);
+      var p3b = document.createElement('p');
+      p3b.textContent = LANG === 'en' ? 'Gamepad: D-pad or left stick to move, A (Cross) to jump, B returns to the menu from result screens, Start to pause.' : '手把:十字鍵或左搖桿移動、A(交叉鍵)跳躍、B 鍵於結束畫面返回選單、Start 鍵暫停。';
+      menuBody.appendChild(p3b);
+      var p3c = document.createElement('p');
+      p3c.textContent = LANG === 'en' ? 'Difficulty (Easy / Normal / Hard) changes your lives (5 / 3 / 2) and enemy speed - pick one in Settings. Settings also covers screen shake, color-blind friendly colors, touch buttons, sound and music volume, and language. Progress, best times and settings are saved automatically.' : '難度(Easy / Normal / Hard)影響生命數(5 / 3 / 2)與敵人速度,可在設定中挑選;設定另含畫面震動、色盲輔助配色、觸控按鈕、音效與音樂音量、語系;進度、最佳時間與設定都會自動存檔。';
+      menuBody.appendChild(p3c);
+      var row3 = document.createElement('div'); row3.className = 'btnrow';
+      row3.appendChild(makeBtn(tr('返回'), 'alt', function(){ menuView = 'title'; buildMenu(); }));
+      menuBody.appendChild(row3);
+    }
+    menuFocusApply();
+  }
+  function showMenu(){ menuEl.classList.add('show'); hudEl.classList.add('hide'); touchEl.classList.add('hide'); }
+  function hideMenu(){ menuEl.classList.remove('show'); }
+
+  function updateHUD(){
+    if (!LEVELS[levelIdx]) return;
+    levelLabel.textContent = LANG === 'en' ? ('Level ' + (levelIdx + 1) + ' ' + tr(LEVELS[levelIdx].name) + ' · ' + DIFFS[diffIdx].name) : ('關卡 ' + (levelIdx + 1) + ' ' + LEVELS[levelIdx].name + ' · ' + DIFFS[diffIdx].name);
+    coinLabel.textContent = tr('金幣') + ' ' + coinsGot + '/' + totalCoins;
+    scoreLabel.textContent = tr('得分') + ' ' + score;
+    var h = ''; for (var i = 0; i < lives; i++) h += '♥';
+    lifeLabel.textContent = h || tr('無');
+    bestLabel.textContent = tr('最佳') + ' ' + bestScore;
+    soundLabel.textContent = muted ? tr('音效 關') : tr('音效 開');
+    var comboEl = comboLabel;
+    if (comboEl) { var cmultH = Math.min(4, 1 + Math.floor((combo - 1) / 4)); comboEl.textContent = combo > 1 ? (tr('連擊') + ' x' + combo + (cmultH > 1 ? ' · ' + tr('得分') + ' x' + cmultH : '')) : ''; comboEl.style.display = combo > 1 ? '' : 'none'; }
+    var deathEl = deathLabel;
+    if (deathEl) { deathEl.textContent = deathsThisLevel > 0 ? tr('死亡') + ' ' + deathsThisLevel : ''; deathEl.style.display = deathsThisLevel > 0 ? '' : 'none'; }
+    var fxEl = fxLabel;
+    if (fxEl) {
+      var fxt = [];
+      if (player && player.shield) fxt.push(tr('護盾'));
+      if (player && player.starT > 0) fxt.push(tr('無敵') + ' ' + Math.ceil(player.starT / 60) + 's');
+      if (player && player.magnetT > 0) fxt.push(tr('磁鐵') + ' ' + Math.ceil(player.magnetT / 60) + 's');
+      if (player && player.slowT > 0) fxt.push(tr('減速') + ' ' + Math.ceil(player.slowT / 60) + 's');
+      if (player && player.speedBoostT > 0) fxt.push(tr('加速') + ' ' + Math.ceil(player.speedBoostT / 60) + 's');
+      if (player && player.jumpBoostT > 0) fxt.push(tr('跳躍') + ' ' + Math.ceil(player.jumpBoostT / 60) + 's');
+      if (player && player.gravityT > 0) fxt.push(tr('低重力') + ' ' + Math.ceil(player.gravityT / 60) + 's');
+      if (player && player.freezeT > 0) fxt.push(tr('凍結') + ' ' + Math.ceil(player.freezeT / 60) + 's');
+      fxEl.textContent = fxt.join(' · ');
+      fxEl.style.display = fxt.length ? '' : 'none';
+    }
+  }
+  function runStatsMsg(){
+    var secs = Math.round(frameCount / 60);
+    return (LANG === 'en' ? 'Level stats: time ' + secs + 's · coins ' + coinsGot + '/' + totalCoins + ' · stomps ' + stompsThisLevel + ' · max combo x' + maxComboThisLevel + ' · deaths ' + deathsThisLevel : '本關統計:時間 ' + secs + 's · 金幣 ' + coinsGot + '/' + totalCoins + ' · 踩敵 ' + stompsThisLevel + ' · 最大連擊 x' + maxComboThisLevel + ' · 死亡 ' + deathsThisLevel + ' 次');
+  }
+  function showOverlay(title, msg, label, label2, fn2, label3, fn3){
+    overlayTitle.textContent = title;
+    overlayMsg.textContent = msg;
+    overlayBtn.textContent = label;
+    overlayBtn2.textContent = label2 || '';
+    overlayBtn2.style.display = label2 ? '' : 'none';
+    overlayBtn2Fn = fn2 || null;
+    overlayBtn3.textContent = label3 || '';
+    overlayBtn3.style.display = label3 ? '' : 'none';
+    overlayBtn3Fn = fn3 || null;
+    overlayEl.classList.add('show');
+  }
+  function hideOverlay(){ overlayEl.classList.remove('show'); }
+
+  // ---- 背景(依關卡主題)----
+  var bgGradCache = {};
+  function getBgGrad(){
+    var g = bgGradCache[theme];
+    if (!g) {
+      g = ctx.createLinearGradient(0, 0, 0, H);
+      if (theme === 'grass') { g.addColorStop(0, '#87ceeb'); g.addColorStop(1, '#cfe9f7'); }
+      else if (theme === 'cave') { g.addColorStop(0, '#171426'); g.addColorStop(1, '#2a2440'); }
+      else if (theme === 'lava') { g.addColorStop(0, '#1c0a0a'); g.addColorStop(1, '#3a1210'); }
+      else if (theme === 'ice') { g.addColorStop(0, '#20304a'); g.addColorStop(1, '#3e5a78'); }
+      else if (theme === 'desert') { g.addColorStop(0, '#f3c88a'); g.addColorStop(1, '#fbe6c2'); }
+      else if (theme === 'under') { g.addColorStop(0, '#120e1e'); g.addColorStop(1, '#241a38'); }
+      else { g.addColorStop(0, '#6fb2ff'); g.addColorStop(1, '#d9f0ff'); }
+      bgGradCache[theme] = g;
+    }
+    return g;
+  }
+  function drawBackground(){
+    ctx.fillStyle = getBgGrad(); ctx.fillRect(0, 0, W, H);
+    if (theme === 'grass') {
+      ctx.fillStyle = 'rgba(255,243,184,.4)'; ctx.beginPath(); ctx.arc(W - 100, 64, 46, 0, 7); ctx.fill();
+      ctx.fillStyle = '#fff3b8'; ctx.beginPath(); ctx.arc(W - 100, 64, 32, 0, 7); ctx.fill();
+      drawHills(0.2, '#a5c9ad', 90, 402); drawHills(0.45, '#7fb98f', 120, 448);
+      drawClouds();
+    } else if (theme === 'cave') {
+      drawHills(0.25, '#241f33', 100, 420); drawHills(0.5, '#312a45', 130, 455);
+      ctx.fillStyle = 'rgba(120,200,255,.25)';
+      var cx = -cameraX * 0.3;
+      for (var i = 0; i < 5; i++) {
+        var x = wrap(i * 260 + cx, W + 260) - 40; var y = 30 + (i % 3) * 20;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 8, y + 26); ctx.lineTo(x - 8, y + 26); ctx.closePath(); ctx.fill();
+      }
+    } else if (theme === 'lava') {
+      drawHills(0.25, '#2a0f0c', 110, 420); drawHills(0.5, '#3a1410', 140, 455);
+      ctx.fillStyle = 'rgba(255,140,60,.35)';
+      var lx = -cameraX * 0.3;
+      for (var li = 0; li < 6; li++) {
+        var ex = wrap(li * 300 + lx, W + 300) - 30;
+        var ey = 170 - ((li * 47 + frameCount * 0.7) % 150) + Math.sin(frameCount * 0.05 + li) * 6;
+        ctx.beginPath(); ctx.arc(ex, ey, 3, 0, 7); ctx.fill();
+      }
+    } else if (theme === 'ice') {
+      drawHills(0.25, '#2c4258', 100, 420); drawHills(0.5, '#3a5670', 130, 455);
+      ctx.fillStyle = 'rgba(255,255,255,.35)';
+      var sx = -cameraX * 0.3;
+      for (var ii = 0; ii < 7; ii++) {
+        var fx = wrap(ii * 210 + sx, W + 210) - 30; var fy = 40 + ((ii * 53 + frameCount * 0.4) % 260);
+        ctx.beginPath(); ctx.arc(fx, fy, 2.5, 0, 7); ctx.fill();
+      }
+    } else if (theme === 'desert') {
+      ctx.fillStyle = 'rgba(255,236,170,.45)'; ctx.beginPath(); ctx.arc(W - 100, 64, 46, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffecaa'; ctx.beginPath(); ctx.arc(W - 100, 64, 32, 0, 7); ctx.fill();
+      drawHills(0.2, '#e0b578', 80, 410); drawHills(0.45, '#d1a05e', 110, 452);
+      ctx.fillStyle = 'rgba(230,196,142,.4)';
+      var dx = -cameraX * 0.3;
+      for (var di = 0; di < 7; di++) {
+        var gx2 = wrap(di * 240 + dx, W + 240) - 30; var gy2 = 60 + ((di * 61 + frameCount * 0.5) % 300);
+        ctx.beginPath(); ctx.arc(gx2, gy2, 2.5, 0, 7); ctx.fill();
+      }
+    } else if (theme === 'under') {
+      drawHills(0.25, '#1c1430', 100, 420); drawHills(0.5, '#2a1e42', 130, 455);
+      ctx.fillStyle = 'rgba(255,215,0,.3)';
+      var ux = -cameraX * 0.3;
+      for (var ui = 0; ui < 7; ui++) {
+        var uxx = wrap(ui * 230 + ux, W + 230) - 30; var uyy = 40 + ((ui * 57 + frameCount * 0.5) % 240);
+        ctx.beginPath(); ctx.moveTo(uxx, uyy - 5); ctx.lineTo(uxx + 2, uyy - 1); ctx.lineTo(uxx + 6, uyy); ctx.lineTo(uxx + 2, uyy + 1); ctx.lineTo(uxx, uyy + 5); ctx.lineTo(uxx - 2, uyy + 1); ctx.lineTo(uxx - 6, uyy); ctx.lineTo(uxx - 2, uyy - 1); ctx.closePath(); ctx.fill();
+      }
+    } else {
+      drawClouds(); drawClouds();
+      ctx.fillStyle = 'rgba(255,255,255,.5)';
+      var cx2 = -cameraX * 0.25;
+      for (var j = 0; j < 4; j++) {
+        var x2 = wrap(j * 380 + cx2, W + 380) - 80; var y2 = 90 + (j % 2) * 50;
+        ctx.beginPath(); ctx.ellipse(x2, y2, 40, 14, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(180,220,255,.4)'; ctx.beginPath(); ctx.ellipse(x2, y2 + 18, 30, 10, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.5)';
+      }
+    }
+  }
+  function drawClouds(){
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    var cx = -cameraX * 0.4;
+    for (var i = 0; i < 6; i++) {
+      var x = wrap(i * 320 + cx, W + 320) - 60;
+      var y = 56 + (i % 3) * 42;
+      ctx.beginPath(); ctx.arc(x, y, 24, 0, 7); ctx.arc(x + 24, y + 6, 18, 0, 7); ctx.arc(x - 22, y + 8, 16, 0, 7); ctx.fill();
+    }
+  }
+  function drawHills(par, color, amp, base){
+    var bw = 280;
+    var off = (-cameraX * par) % bw;
+    if (off > 0) off -= bw;
+    var x0 = off - bw;
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.moveTo(x0, base);
+    for (var x = x0; x <= W + bw; x += bw) { ctx.quadraticCurveTo(x + bw/2, base - amp, x + bw, base); }
+    ctx.lineTo(x, H); ctx.lineTo(x0, H); ctx.closePath(); ctx.fill();
+  }
+
+  // ---- v206 水管繪製 ----
+  function drawPipeAt(px, py, pw, ph){
+    var x = px - cameraX;
+    if (x > W || x + pw < 0) return;
+    ctx.fillStyle = '#48b060'; roundRect(x, py, pw, ph, 5); ctx.fill();
+    ctx.fillStyle = '#2c7a3c'; ctx.fillRect(x, py, pw, 7);
+    ctx.fillStyle = '#5ad078'; ctx.fillRect(x + 5, py + 7, pw - 10, 3);
+    ctx.fillStyle = '#1e6b34'; ctx.beginPath(); ctx.ellipse(x + pw/2, py + 4, pw/2 - 5, 5, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(x + 4, py + 10, 3, Math.max(2, ph - 14));
+  }
+
+  // ---- 世界物件 ----
+  function drawWorld(){
+    var i;
+    // v207 water zones (translucent water + animated surface waves)
+    for (i = 0; i < waterZones.length; i++) {
+      var wz = waterZones[i]; var wx = wz.x - cameraX;
+      if (wx > W || wx + wz.w < 0) continue;
+      ctx.fillStyle = 'rgba(64,140,220,.40)'; ctx.fillRect(wx, wz.y, wz.w, wz.h);
+      var wob = Math.sin(frameCount * 0.12 + wz.x * 0.05) * 2;
+      ctx.fillStyle = 'rgba(160,215,255,.6)'; ctx.fillRect(wx, wz.y + wob, wz.w, 3);
+    }
+    // v214 wind zones (translucent wind band + animated wind streaks)
+    for (i = 0; i < windZones.length; i++) {
+      var wzn = windZones[i]; var wnx = wzn.x - cameraX;
+      if (wnx > W || wnx + wzn.w < 0) continue;
+      ctx.fillStyle = 'rgba(180,220,255,.16)'; ctx.fillRect(wnx, wzn.y, wzn.w, wzn.h);
+      var wdir = wzn.power >= 0 ? 1 : -1;
+      ctx.fillStyle = 'rgba(230,245,255,.5)';
+      var woff = (frameCount * 1.5 * wdir) % 46; if (woff < 0) woff += 46;
+      for (var wy = wzn.y + 6; wy + 2 < wzn.y + wzn.h; wy += 12) {
+        for (var wxx = wnx + woff - 46; wxx < wnx + wzn.w; wxx += 46) { ctx.fillRect(wxx, wy, 18, 2); }
+      }
+    }
+    // 平台
+    for (i = 0; i < platforms.length; i++) {
+      var p = platforms[i]; if (p.gone) continue; var x = p.x - cameraX + (p.crumble && p.touchT > 0 ? Math.sin(p.touchT * 1.5) * 2.5 : 0);
+      if (x > W || x + p.w < 0) continue;
+      if (theme === 'grass') {
+        ctx.fillStyle = p.ground ? '#7b5330' : '#3aa458'; roundRect(x, p.y, p.w, p.h, 6); ctx.fill();
+        ctx.fillStyle = p.ground ? '#8a633c' : '#4cc76a'; ctx.fillRect(x, p.y, p.w, 5);
+        if (!p.ground) {
+          ctx.fillStyle = '#2f8f47';
+          for (var gx = x + 8; gx < x + p.w - 8; gx += 26) { ctx.beginPath(); ctx.moveTo(gx, p.y); ctx.lineTo(gx + 5, p.y - 7); ctx.lineTo(gx + 10, p.y); ctx.closePath(); ctx.fill(); }
+        }
+      } else if (theme === 'cave') {
+        ctx.fillStyle = p.ground ? '#4a4458' : '#5a5a68'; roundRect(x, p.y, p.w, p.h, 6); ctx.fill();
+        ctx.fillStyle = '#6a6a78'; ctx.fillRect(x, p.y, p.w, 5);
+      } else if (theme === 'lava') {
+        ctx.fillStyle = p.ground ? '#4a2626' : '#5a3232'; roundRect(x, p.y, p.w, p.h, 6); ctx.fill();
+        ctx.fillStyle = '#7a4a3a'; ctx.fillRect(x, p.y, p.w, 5);
+      } else if (theme === 'ice') {
+        ctx.fillStyle = p.ground ? '#33475e' : '#4a6884'; roundRect(x, p.y, p.w, p.h, 6); ctx.fill();
+        ctx.fillStyle = '#d8ecf8'; ctx.fillRect(x, p.y, p.w, 5);
+      } else if (theme === 'desert') {
+        ctx.fillStyle = p.ground ? '#a87c4e' : '#c99e66'; roundRect(x, p.y, p.w, p.h, 6); ctx.fill();
+        ctx.fillStyle = '#e6c48e'; ctx.fillRect(x, p.y, p.w, 5);
+      } else if (theme === 'under') {
+        ctx.fillStyle = p.ground ? '#3a2c4e' : '#4a3a60'; roundRect(x, p.y, p.w, p.h, 6); ctx.fill();
+        ctx.fillStyle = '#6a5a88'; ctx.fillRect(x, p.y, p.w, 5);
+        ctx.fillStyle = 'rgba(255,215,0,.5)'; ctx.fillRect(x + p.w * 0.3, p.y + 2, 3, Math.max(2, p.h - 4));
+      } else {
+        ctx.fillStyle = '#ffffff'; roundRect(x, p.y, p.w, p.h, 10); ctx.fill();
+        ctx.fillStyle = 'rgba(150,190,230,.5)'; roundRect(x, p.y + p.h - 6, p.w, 6, 4); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x + 8, p.y + 4, 10, 0, 7); ctx.arc(x + p.w - 8, p.y + 4, 10, 0, 7); ctx.fill();
+      }
+      if (p.crumble) { ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(x + p.w * 0.3, p.y + 2, 3, p.h - 4); ctx.fillRect(x + p.w * 0.66, p.y + 2, 3, p.h - 4); }
+      if (p.conveyor) { ctx.fillStyle = '#2c2c3e'; ctx.fillRect(x, p.y, p.w, p.h); ctx.fillStyle = '#ffd23f'; var cdir = p.conveyor > 0 ? 1 : -1; for (var cax = x + 6; cax + 10 < x + p.w; cax += 22) { ctx.beginPath(); ctx.moveTo(cax, p.y + p.h / 2 + 5); ctx.lineTo(cax + 8 * cdir, p.y + p.h / 2); ctx.lineTo(cax, p.y + p.h / 2 - 5); ctx.closePath(); ctx.fill(); } }
+      if (p.bounce) { ctx.fillStyle = '#d9822b'; roundRect(x, p.y, p.w, p.h, 6); ctx.fill(); ctx.fillStyle = '#f5a94e'; ctx.fillRect(x, p.y, p.w, 5); ctx.fillStyle = '#ffffff'; var bax = x + p.w / 2, bay = p.y + p.h / 2; ctx.beginPath(); ctx.moveTo(bax, bay - 7); ctx.lineTo(bax - 6, bay + 2); ctx.lineTo(bax + 6, bay + 2); ctx.closePath(); ctx.fill(); }
+      if (p.blink) { var bpf = Math.abs(Math.sin(p.blinkT * 0.15)); ctx.fillStyle = 'rgba(155,89,182,' + (0.35 + bpf * 0.35) + ')'; roundRect(x, p.y, p.w, p.h, 6); ctx.fill(); ctx.fillStyle = '#e8daef'; ctx.fillRect(x, p.y, p.w, 4); }
+    }
+    // 移動平台
+    for (i = 0; i < movers.length; i++) {
+      var m = movers[i]; var mx = m.x - cameraX;
+      if (mx > W || mx + m.w < 0) continue;
+      ctx.fillStyle = theme === 'cave' ? '#6a5a78' : (theme === 'sky' ? '#8fb8e8' : (theme === 'ice' ? '#6a8ab8' : (theme === 'lava' ? '#7a4a3a' : (theme === 'desert' ? '#b8865a' : '#4a90d9'))));
+      roundRect(mx, m.y, m.w, m.h, 6); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(mx, m.y, m.w, 4);
+      ctx.fillStyle = '#ffffff';
+      var ax = mx + m.w/2, ay = m.y + m.h/2;
+      if (m.axis === 'x') { ctx.beginPath(); ctx.moveTo(ax - 10, ay); ctx.lineTo(ax - 2, ay - 6); ctx.lineTo(ax - 2, ay + 6); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(ax + 10, ay); ctx.lineTo(ax + 2, ay - 6); ctx.lineTo(ax + 2, ay + 6); ctx.closePath(); ctx.fill(); }
+      else { ctx.beginPath(); ctx.moveTo(ax, ay - 10); ctx.lineTo(ax - 6, ay - 2); ctx.lineTo(ax + 6, ay - 2); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(ax, ay + 10); ctx.lineTo(ax - 6, ay + 2); ctx.lineTo(ax + 6, ay + 2); ctx.closePath(); ctx.fill(); }
+    }
+    // 彈簧床
+    for (i = 0; i < springs.length; i++) {
+      var sp = springs[i]; var sx = sp.x - cameraX;
+      if (sx < -60 || sx > W + 60) continue;
+      var comp = sp.anim > 0 ? (sp.anim / 12) * 6 : 0;
+      var top = sp.y + comp;
+      ctx.fillStyle = '#ffd24a'; roundRect(sx, top, sp.w, sp.h - comp, 4); ctx.fill();
+      ctx.fillStyle = '#e8a92c'; ctx.fillRect(sx + 4, sp.y + sp.h - 6, sp.w - 8, 6);
+      ctx.fillStyle = '#b8791f';
+      for (var c = 0; c < 3; c++) { var yy = top + 4 + c * ((sp.h - comp - 8) / 3); ctx.fillRect(sx + 6, yy, sp.w - 12, 2); }
+    }
+    // 尖刺
+    for (i = 0; i < spikes.length; i++) {
+      var sk = spikes[i]; var kx = sk.x - cameraX;
+      if (kx < -80 || kx > W + 80) continue;
+      ctx.fillStyle = theme === 'cave' ? '#8a8a98' : (theme === 'desert' ? '#7a5a3a' : '#9aa4b2');
+      var n = Math.floor(sk.w / 16); var sw = sk.w / n;
+      for (var t = 0; t < n; t++) { var bx = kx + t * sw; ctx.beginPath(); ctx.moveTo(bx, sk.y + sk.h); ctx.lineTo(bx + sw/2, sk.y); ctx.lineTo(bx + sw, sk.y + sk.h); ctx.closePath(); ctx.fill(); }
+    }
+    // 熔岩池
+    for (i = 0; i < lava.length; i++) {
+      var lv = lava[i]; var lx = lv.x - cameraX;
+      if (lx > W || lx + lv.w < 0) continue;
+      if (!lv.grad) { lv.grad = ctx.createLinearGradient(0, lv.y, 0, lv.y + lv.h); lv.grad.addColorStop(0, '#ff7a3c'); lv.grad.addColorStop(1, '#c23210'); }
+      ctx.fillStyle = lv.grad; ctx.fillRect(lx, lv.y, lv.w, lv.h);
+      ctx.fillStyle = 'rgba(255,180,90,.55)'; ctx.fillRect(lx, lv.y, lv.w, 4);
+      ctx.fillStyle = 'rgba(255,220,120,.5)';
+      var bub = (frameCount * 1.3) % lv.w;
+      ctx.beginPath(); ctx.arc(lx + bub, lv.y + 10, 3 + Math.sin(frameCount * 0.1 + i) * 1.5, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(lx + ((bub + lv.w / 2) % lv.w), lv.y + 16, 2.5, 0, 7); ctx.fill();
+    }
+    // 存檔點
+    for (i = 0; i < checkpoints.length; i++) {
+      var cp = checkpoints[i]; var cpx = cp.x - cameraX;
+      if (cpx < -40 || cpx > W + 40) continue;
+      ctx.fillStyle = '#c9d2e0'; ctx.fillRect(cpx, cp.y, 4, cp.h);
+      ctx.fillStyle = '#8a94a6'; ctx.fillRect(cpx - 4, cp.y + cp.h - 6, 12, 6);
+      var wave = cp.active ? Math.sin(frameCount * 0.15) * 4 : Math.sin(frameCount * 0.05) * 2;
+      ctx.fillStyle = cp.active ? '#4ce06a' : '#9aa7bd';
+      ctx.beginPath(); ctx.moveTo(cpx + 4, cp.y + 4); ctx.lineTo(cpx + 26, cp.y + 10 + wave); ctx.lineTo(cpx + 4, cp.y + 18); ctx.closePath(); ctx.fill();
+      if (cp.active) { var gr = 20 + Math.sin(frameCount * 0.15) * 3; ctx.fillStyle = 'rgba(76,224,106,.25)'; ctx.beginPath(); ctx.arc(cpx + 2, cp.y + cp.h/2, gr, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(76,224,106,.4)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cpx + 2, cp.y + cp.h/2, gr + 5, 0, 7); ctx.stroke(); }
+    }
+    // 金幣
+    for (i = 0; i < coins.length; i++) {
+      var co = coins[i];
+      if (co.got) continue;
+      var cox = co.x - cameraX;
+      if (cox < -30 || cox > W + 30) continue;
+      var spin = Math.abs(Math.cos(frameCount * 0.09 + i * 0.7));
+      var cbob = Math.sin(frameCount * 0.06 + i * 0.9) * 2;
+      var rx = Math.max(co.r * 0.25, co.r * spin);
+      if (co.bonus) {
+        var bg = co.r + 4 + Math.sin(frameCount * 0.12 + i) * 2;
+        ctx.fillStyle = 'rgba(255,215,0,.22)'; ctx.beginPath(); ctx.arc(cox, co.y + cbob, bg, 0, 7); ctx.fill();
+        ctx.fillStyle = '#ffd700'; ctx.beginPath(); ctx.ellipse(cox, co.y + cbob, rx * 1.15, co.r * 1.15, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#fff6c0'; ctx.beginPath(); ctx.ellipse(cox - rx*0.3, co.y + cbob - 3, Math.max(2, rx*0.4), co.r*0.4, 0, 0, 7); ctx.fill();
+        var sr = Math.max(1, 3 + Math.sin(frameCount * 0.2 + i) * 1);
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cox + co.r*0.6, co.y + cbob - co.r*0.7, sr, 0, 7); ctx.fill();
+      } else {
+        ctx.fillStyle = '#f6c744'; ctx.beginPath(); ctx.ellipse(cox, co.y + cbob, rx, co.r, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#ffe9a3'; ctx.beginPath(); ctx.ellipse(cox - rx*0.3, co.y + cbob - 3, Math.max(2, rx*0.4), co.r*0.4, 0, 0, 7); ctx.fill();
+      }
+    }
+    // 道具
+    for (i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (it.got) continue;
+      var ix = it.x - cameraX;
+      if (ix < -40 || ix > W + 40) continue;
+      var iy = it.y + Math.sin(frameCount * 0.08 + it.bob) * 4;
+      if (it.type === 'shield') {
+        ctx.fillStyle = '#4fd0e8'; ctx.beginPath(); ctx.arc(ix, iy, 14, 0, 7); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(ix - 3, iy - 8, 6, 16); ctx.fillRect(ix - 8, iy - 3, 16, 6);
+      } else if (it.type === 'magnet') {
+        ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(ix, iy + 4, 10, Math.PI, 0, false); ctx.stroke();
+        ctx.fillStyle = '#ff5670'; ctx.fillRect(ix - 14, iy + 2, 6, 10); ctx.fillRect(ix + 8, iy + 2, 6, 10);
+      } else {
+        ctx.fillStyle = '#ffd700'; ctx.beginPath();
+        for (var s2 = 0; s2 < 10; s2++) { var rr = s2 % 2 === 0 ? 14 : 6; var aa = s2 / 10 * 6.283 - 1.57; if (s2 === 0) ctx.moveTo(ix + Math.cos(aa) * rr, iy + Math.sin(aa) * rr); else ctx.lineTo(ix + Math.cos(aa) * rr, iy + Math.sin(aa) * rr); }
+        ctx.closePath(); ctx.fill();
+      }
+    }
+    // 敵人
+    for (i = 0; i < enemies.length; i++) {
+      var en = enemies[i];
+      if (en.dead) continue;
+      var ex = en.x - cameraX;
+      if (ex < -40 || ex > W + 40) continue;
+      if (en.type === 'walker') {
+        var bob = Math.sin(frameCount * 0.15 + en.x * 0.05) * 2;
+        ctx.fillStyle = col('#8a4fd0'); roundRect(ex, en.y + bob, en.w, en.h, 8); ctx.fill();
+        ctx.fillStyle = '#20263a';
+        ctx.beginPath(); ctx.arc(ex + 8, en.y + bob + 9, 3, 0, 7); ctx.arc(ex + en.w - 8, en.y + bob + 9, 3, 0, 7); ctx.fill();
+      } else if (en.type === 'hopper') {
+        var bob2 = Math.sin(frameCount * 0.2 + en.x * 0.05) * 3;
+        ctx.fillStyle = col('#e8873c'); roundRect(ex, en.y + bob2, en.w, en.h, 8); ctx.fill();
+        ctx.fillStyle = col('#c96a26'); ctx.fillRect(ex + 4, en.y + bob2 + en.h - 4, 6, 6); ctx.fillRect(ex + en.w - 10, en.y + bob2 + en.h - 4, 6, 6);
+        ctx.fillStyle = '#20263a';
+        ctx.beginPath(); ctx.arc(ex + 8, en.y + bob2 + 9, 3, 0, 7); ctx.arc(ex + en.w - 8, en.y + bob2 + 9, 3, 0, 7); ctx.fill();
+      } else if (en.type === 'flyer') {
+        var flap = Math.sin(en.phase * 3) * 5;
+        var fcx = ex + en.w / 2, fcy = en.y + en.h / 2;
+        ctx.fillStyle = col('#4fd0e8'); ctx.beginPath(); ctx.ellipse(fcx, fcy, en.w / 2, en.h / 2 - 2, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = col('#3ab8d0');
+        ctx.beginPath(); ctx.moveTo(fcx - 4, fcy); ctx.lineTo(fcx - 18, fcy - 8 - flap); ctx.lineTo(fcx - 2, fcy + 5); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(fcx + 4, fcy); ctx.lineTo(fcx + 18, fcy - 8 - flap); ctx.lineTo(fcx + 2, fcy + 5); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffd76a'; ctx.beginPath(); ctx.moveTo(fcx + en.dir * 10, fcy - 2); ctx.lineTo(fcx + en.dir * 18, fcy); ctx.lineTo(fcx + en.dir * 10, fcy + 2); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#20263a'; ctx.beginPath(); ctx.arc(fcx + en.dir * 6, fcy - 3, 3, 0, 7); ctx.fill();
+      } else if (en.type === 'charger') {
+        ctx.fillStyle = en.charge ? col('#d05340') : col('#b06a3c'); roundRect(ex, en.y, en.w, en.h, 8); ctx.fill();
+        ctx.fillStyle = en.charge ? col('#f08a70') : col('#cf8a5c'); ctx.fillRect(ex + 3, en.y + 3, en.w - 6, 5);
+        ctx.fillStyle = '#20263a';
+        ctx.beginPath(); ctx.moveTo(ex + 5, en.y + 2); ctx.lineTo(ex + 9, en.y - 8); ctx.lineTo(ex + 13, en.y + 2); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(ex + en.w - 13, en.y + 2); ctx.lineTo(ex + en.w - 9, en.y - 8); ctx.lineTo(ex + en.w - 5, en.y + 2); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.arc(ex + 9, en.y + 11, 3, 0, 7); ctx.arc(ex + en.w - 9, en.y + 11, 3, 0, 7); ctx.fill();
+        if (en.charge) { ctx.fillStyle = 'rgba(255,110,80,.4)'; ctx.fillRect(en.dir > 0 ? ex - 16 : ex + en.w, en.y + 5, 16, en.h - 10); }
+      } else {
+        var scx = ex + en.w/2, scy = en.y + en.h/2;
+        ctx.fillStyle = col('#c23d4e'); ctx.beginPath(); ctx.arc(scx, scy, en.w/2 - 4, 0, 7); ctx.fill();
+        ctx.fillStyle = col('#8a2332');
+        var spikesN = 8;
+        for (var s = 0; s < spikesN; s++) {
+          var a = s / spikesN * 6.283;
+          ctx.beginPath();
+          ctx.moveTo(scx + Math.cos(a) * (en.w/2 - 4), scy + Math.sin(a) * (en.w/2 - 4));
+          ctx.lineTo(scx + Math.cos(a) * (en.w/2 + 3), scy + Math.sin(a) * (en.w/2 + 3));
+          ctx.lineTo(scx + Math.cos(a + 0.35) * (en.w/2 - 4), scy + Math.sin(a + 0.35) * (en.w/2 - 4));
+          ctx.closePath(); ctx.fill();
+        }
+        ctx.fillStyle = '#20263a'; ctx.beginPath(); ctx.arc(scx - 5, scy - 2, 3, 0, 7); ctx.arc(scx + 5, scy - 2, 3, 0, 7); ctx.fill();
+      }
+    }
+    // 王(熔岩巨像)
+    if (boss && !boss.dead) {
+      var bx = boss.x - cameraX;
+      if (bx > -120 && bx < W + 120) {
+        var flick = boss.hurtT > 0 && (Math.floor(frameCount / 4) % 2 === 0);
+        var rageGlow = boss.rage ? (0.5 + Math.sin(frameCount * 0.18) * 0.5) : 0;
+        var telegraph = boss.shootT > 0 && boss.shootT <= 12 ? (12 - boss.shootT) / 12 : 0;
+        if (boss.rage) {
+          ctx.fillStyle = 'rgba(255,86,60,' + (0.14 + rageGlow * 0.14).toFixed(3) + ')';
+          roundRect(bx - 7, boss.y - 7, boss.w + 14, boss.h + 14, 15); ctx.fill();
+        }
+        }
+          roundRect(bx - 9, boss.y - 9, boss.w + 18, boss.h + 18, 17); ctx.fill();
+          ctx.fillStyle = 'rgba(255,200,80,' + (0.10 + telegraph * 0.18).toFixed(3) + ')';
+        if (telegraph > 0) {
+        ctx.fillStyle = flick ? '#ff8a5c' : (boss.rage ? '#4c1410' : '#3a1a16');
+        roundRect(bx, boss.y, boss.w, boss.h, 12); ctx.fill();
+        ctx.fillStyle = flick ? '#ffb07c' : (boss.rage ? '#8a352a' : '#5a2c24');
+        roundRect(bx + 8, boss.y + 8, boss.w - 16, boss.h - 16, 10); ctx.fill();
+        ctx.fillStyle = 'rgba(255,122,60,.85)';
+        ctx.fillRect(bx + 12, boss.y + 34, boss.w - 24, 4);
+        ctx.fillRect(bx + 16, boss.y + 50, boss.w - 32, 4);
+        ctx.fillStyle = '#ffd76a';
+        ctx.beginPath(); ctx.arc(bx + 20, boss.y + 20, 6, 0, 7); ctx.arc(bx + boss.w - 20, boss.y + 20, 6, 0, 7); ctx.fill();
+        ctx.fillStyle = '#20263a';
+        ctx.beginPath(); ctx.arc(bx + 20, boss.y + 20, 2.5, 0, 7); ctx.arc(bx + boss.w - 20, boss.y + 20, 2.5, 0, 7); ctx.fill();
+      }
+    }
+    // 熔岩彈
+    for (i = 0; i < bossShots.length; i++) {
+      var bs = bossShots[i]; var sbx = bs.x - cameraX;
+      if (sbx < -40 || sbx > W + 40) continue;
+      ctx.fillStyle = 'rgba(255,122,60,.45)';
+      ctx.beginPath(); ctx.arc(sbx - bs.vx * 4, bs.y - bs.vy * 4, 8, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ff7a3c'; ctx.beginPath(); ctx.arc(sbx, bs.y, 9, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ffd7a8'; ctx.beginPath(); ctx.arc(sbx - 3, bs.y - 3, 3.5, 0, 7); ctx.fill();
+    }
+    // v206 水管
+    if (!inUnder) {
+      for (i = 0; i < pipes.length; i++) { var pp = pipes[i]; drawPipeAt(pp.x, pp.y, pp.w, pp.h); }
+    } else if (underWorld && underWorld.exitPipe) {
+      var ep = underWorld.exitPipe; drawPipeAt(ep.x, ep.y, ep.w, ep.h);
+    }
+    // 終點旗幟
+    if (goal) {
+      var gx = goal.x - cameraX;
+      if (gx > -40 && gx < W + 40) {
+        ctx.fillStyle = '#c9d2e0'; ctx.fillRect(gx, goal.y, 4, goal.h);
+        ctx.fillStyle = '#8a94a6'; ctx.fillRect(gx - 3, goal.y + goal.h - 5, 10, 5);
+        var wave2 = Math.sin(frameCount * 0.12) * 3;
+        ctx.fillStyle = '#ff5670';
+        ctx.beginPath(); ctx.moveTo(gx + 4, goal.y + 4); ctx.lineTo(gx + 30, goal.y + 12 + wave2); ctx.lineTo(gx + 4, goal.y + 22); ctx.closePath(); ctx.fill();
+      }
+    }
+  }
+
+  function roundRect(x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawPlayer(){
+    var cx = player.x + player.w/2 - cameraX;
+    var feet = player.y + player.h;
+    var hurtFlash = player.hurtT > 0 && Math.floor(frameCount / 4) % 2 === 0;
+    ctx.globalAlpha = hurtFlash ? 0.45 : 1;
+    if (player.magnetT > 0) { ctx.fillStyle = 'rgba(255,210,74,.16)'; ctx.beginPath(); ctx.arc(cx, feet - player.h / 2, 42, 0, 7); ctx.fill(); }
+    // star aura
+    if (player.starT > 0) { var sr = 30 + Math.sin(frameCount * 0.2) * 4; ctx.fillStyle = 'rgba(255,215,0,.14)'; ctx.beginPath(); ctx.arc(cx, feet - player.h / 2, sr, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(255,215,0,.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, feet - player.h / 2, Math.max(1, sr - 4), 0, 7); ctx.stroke(); }
+    var sx = 1, sy = 1;
+    if (player.landT > 0) { var k = player.landT / 10; sx = 1 + 0.22 * k; sy = 1 - 0.26 * k; }
+    else if (player.jumpT > 0) { var k2 = player.jumpT / 10; sx = 1 - 0.15 * k2; sy = 1 + 0.2 * k2; }
+    var bw = player.w * sx, bh = player.h * sy;
+    var x = cx - bw/2, y = feet - bh;
+    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(cx, feet + 5, bw * 0.45, 5, 0, 0, 7); ctx.fill();
+    if (player.onGround && Math.abs(player.vx) > 0.2) {
+      var swing = Math.sin(player.walkPhase) * 4;
+      ctx.fillStyle = col('#d84356');
+      ctx.beginPath(); ctx.ellipse(cx - 7 + swing, feet, 6, 4, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(cx + 7 - swing, feet, 6, 4, 0, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = player.starT > 0 ? ['#ffd700', '#ff5670', '#4fd0e8'][Math.floor(frameCount / 5) % 3] : (player.face >= 0 ? '#ff5670' : '#e34660');
+    roundRect(x, y, bw, bh, 10); ctx.fill();
+    ctx.fillStyle = col('#ffd3da');
+    roundRect(x + bw*0.16, y + bh*0.38, bw*0.68, bh*0.42, 8); ctx.fill();
+    ctx.fillStyle = col('#c73d52');
+    roundRect(x + bw*0.08, y - 2, bw*0.84, bh*0.2, 6); ctx.fill();
+    ctx.fillStyle = '#a52d40'; ctx.beginPath(); ctx.ellipse(cx, y + 2, bw*0.55, 4, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#20263a';
+    var ex2 = player.face >= 0 ? x + bw - 12 : x + 8;
+    ctx.beginPath(); ctx.arc(ex2, y + bh*0.3, 4, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex2 + (player.face >= 0 ? 1 : -1), y + bh*0.3 - 1, 1.6, 0, 7); ctx.fill();
+    if (player.shield) { ctx.strokeStyle = 'rgba(79,208,232,.85)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(cx, y + bh / 2, bw * 0.8, bh * 0.75, 0, 0, 7); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawParticles(){
+    for (var i = 0; i < particles.length; i++) {
+      var pa = particles[i];
+      ctx.globalAlpha = Math.max(0, Math.min(1, pa.life / 30));
+      ctx.fillStyle = pa.color;
+      ctx.beginPath(); ctx.arc(pa.x - cameraX, pa.y, pa.r, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawFloaters(){
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 15px system-ui, sans-serif';
+    for (var i = 0; i < floaters.length; i++) {
+      var fl = floaters[i];
+      ctx.globalAlpha = Math.max(0, Math.min(1, fl.life / 20));
+      ctx.fillStyle = fl.color;
+      ctx.fillText(fl.txt, fl.x - cameraX, fl.y - (fl.life0 - fl.life) * 0.6);
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'left';
+  }
+
+  // ---- 主迴圈 ----
+  var fbT = 0;
+  function scheduleFrame(cb){
+    if (window.requestAnimationFrame) { window.requestAnimationFrame(cb); return; }
+    fbT += 17;
+    setTimeout(function(){ cb(fbT); }, 17);
+  }
+  function frame(now){
+    fpsFrames++;
+    if (fpsLast === 0) fpsLast = now;
+    if (now - fpsLast >= 500) { fpsVal = Math.round(fpsFrames * 1000 / (now - fpsLast)); fpsFrames = 0; fpsLast = now; tuneParticleCap(); if (fpsEl) fpsEl.textContent = fpsVal + ' FPS'; }
+    if (!lastTime) lastTime = now;
+    var dt = now - lastTime; lastTime = now;
+    if (player && player.slowT > 0) dt *= 0.5;
+    if (dt > MAX_DT) dt = MAX_DT;
+    pollGamepad();
+    if (state === 'play') {
+      if (hitStopT > 0) { hitStopT--; acc = 0; }
+      else {
+        acc += dt;
+        while (acc >= STEP) { step(); acc -= STEP; if (state !== 'play') { acc = 0; break; } }
+      }
+    } else { acc = 0; }
+    if (timeLabel && state !== 'menu') { var ts = (frameCount / 60).toFixed(1); var tsStr = LANG === 'en' ? ('Time ' + ts + 's') : ('時間 ' + ts + 's'); if (tsStr !== lastTimeStr) { timeLabel.textContent = tsStr; lastTimeStr = tsStr; } }
+    var shakeX = 0, shakeY = 0;
+    if (shakeT > 0) { var m = shakeMag * (shakeT / 14); shakeX = (Math.random() - 0.5) * 2 * m; shakeY = (Math.random() - 0.5) * 2 * m; }
+    ctx.save(); ctx.translate(shakeX, shakeY);
+    drawBackground();
+    var showWorld = player && (state === 'play' || state === 'pause' || state === 'over' || state === 'clear' || state === 'allclear');
+    if (showWorld) { drawWorld(); drawPlayer(); }
+    drawParticles();
+    drawFloaters();
+    ctx.restore();
+    scheduleFrame(frame);
+  }
+
+  // ---- 輸入 ----
+  function kd(e){
+    ensureAudio();
+    if (state === 'menu') {
+      var k0 = e.key.toLowerCase();
+      if (k0 === 'arrowup' || k0 === 'w') { menuFocus = (menuFocus - 1 + menuButtons.length) % Math.max(1, menuButtons.length); menuFocusApply(); e.preventDefault(); return; }
+      if (k0 === 'arrowdown' || k0 === 's') { menuFocus = (menuFocus + 1) % Math.max(1, menuButtons.length); menuFocusApply(); e.preventDefault(); return; }
+      if (k0 === 'enter') { var bf = menuButtons[menuFocus]; if (bf) bf.click(); e.preventDefault(); return; }
+    }
+    var k = e.key.toLowerCase();
+    if (k === 'arrowleft' || k === 'a') { keys.left = true; e.preventDefault(); }
+    else if (k === 'arrowright' || k === 'd') { keys.right = true; e.preventDefault(); }
+    else if (k === 'arrowup' || k === 'w' || k === ' ') {
+      if (!keys.jump) { keys.jumpPressed = true; }
+      keys.jump = true; e.preventDefault();
+    }
+    else if (k === 'escape') { if (state === 'play' || state === 'pause') { togglePause(); } else if (state === 'over' || state === 'clear' || state === 'allclear') { goMenu(); } }
+    else if (k === 'p') { togglePause(); }
+    else if (k === 'm') { toggleMute(); }
+    else if (k === 'r') { if (state === 'play' || state === 'pause' || state === 'over' || state === 'clear' || state === 'allclear') { startLevel(levelIdx, false); } }
+    else if (k === 'enter') {
+      if (state === 'pause') togglePause();
+      else if (state === 'over') startLevel(levelIdx, false);
+      else if (state === 'clear') startLevel(levelIdx + 1, true);
+      else if (state === 'allclear') goMenu();
+    }
+  }
+  function ku(e){
+    var k = e.key.toLowerCase();
+    if (k === 'arrowleft' || k === 'a') keys.left = false;
+    else if (k === 'arrowright' || k === 'd') keys.right = false;
+    else if (k === 'arrowup' || k === 'w' || k === ' ') keys.jump = false;
+  }
+  // ---- 手把支援(v32):十字鍵/搖桿移動、A 跳躍、Start 暫停;選單導覽與確認、結束畫面重啟也支援 ----
+  var gp = { left: false, right: false, jump: false, jumpPressed: false };
+  var gpPrev = { jump: false, pause: false, up: false, down: false, back: false };
+  function pollGamepad(){
+    if (typeof navigator === 'undefined' || !navigator.getGamepads) return;
+    var pads;
+    try { pads = navigator.getGamepads(); } catch (e) { return; }
+    var pad = null;
+    for (var i = 0; i < pads.length; i++) { if (pads[i] && pads[i].connected) { pad = pads[i]; break; } }
+    if (!pad) { gp.left = false; gp.right = false; gp.jump = false; gp.jumpPressed = false; gpPrev.jump = false; gpPrev.pause = false; gpPrev.up = false; gpPrev.down = false; gpPrev.back = false; return; }
+    var b = pad.buttons || [];
+    var ax = pad.axes || [];
+    function btn(n){ return !!(b[n] && b[n].pressed); }
+    var axX = ax.length ? ax[0] : 0;
+    var axY = ax.length ? ax[1] : 0;
+    var jA = btn(0);
+    var jB = btn(1);
+    var pStart = btn(9);
+    var dLeft = btn(14) || axX < -0.4;
+    var dRight = btn(15) || axX > 0.4;
+    var dUp = btn(12) || axY < -0.4;
+    var dDown = btn(13) || axY > 0.4;
+    if (jA || pStart || jB || dLeft || dRight || dUp || dDown) ensureAudio();
+    if (state === 'menu') {
+      if (dUp && !gpPrev.up) { menuFocus = (menuFocus - 1 + menuButtons.length) % Math.max(1, menuButtons.length); menuFocusApply(); }
+      if (dDown && !gpPrev.down) { menuFocus = (menuFocus + 1) % Math.max(1, menuButtons.length); menuFocusApply(); }
+      if (jA && !gpPrev.jump) { var bf = menuButtons[menuFocus]; if (bf) bf.click(); }
+    } else if (state === 'play') {
+      gp.left = dLeft; gp.right = dRight;
+      if (jA && !gpPrev.jump) { gp.jumpPressed = true; }
+      gp.jump = jA;
+      if (pStart && !gpPrev.pause) togglePause();
+    } else {
+      gp.left = false; gp.right = false; gp.jump = false; gp.jumpPressed = false;
+      if (jA && !gpPrev.jump) {
+        if (state === 'pause') togglePause();
+        else if (state === 'over') startLevel(levelIdx, false);
+        else if (state === 'clear') startLevel(levelIdx + 1, true);
+        else if (state === 'allclear') goMenu();
+      }
+      if (jB && !gpPrev.back && (state === 'over' || state === 'clear' || state === 'allclear')) { goMenu(); }
+      if (pStart && !gpPrev.pause && state === 'pause') togglePause();
+    }
+    gpPrev.jump = jA; gpPrev.pause = pStart; gpPrev.up = dUp; gpPrev.down = dDown; gpPrev.back = jB;
+  }
+  window.addEventListener('keydown', kd);
+  window.addEventListener('keyup', ku);
+
+  function bind(id, down, up){
+    var el = document.getElementById(id);
+    function downFn(ev){ ev.preventDefault(); ensureAudio(); down(); }
+    function upFn(ev){ ev.preventDefault(); up(); }
+    if (typeof window.PointerEvent !== 'undefined') {
+      el.addEventListener('pointerdown', downFn, { passive:false });
+      el.addEventListener('pointerup', upFn, { passive:false });
+      el.addEventListener('pointercancel', upFn, { passive:false });
+      el.addEventListener('pointerleave', upFn);
+    } else {
+      el.addEventListener('touchstart', downFn, { passive:false });
+      el.addEventListener('touchend', function(ev){ ev.preventDefault(); up(); }, { passive:false });
+      el.addEventListener('mousedown', downFn);
+      el.addEventListener('mouseup', up);
+      el.addEventListener('mouseleave', up);
+    }
+  }
+  bind('btnL', function(){ keys.left = true; }, function(){ keys.left = false; });
+  bind('btnR', function(){ keys.right = true; }, function(){ keys.right = false; });
+  bind('btnJ', function(){ if (!keys.jump) { keys.jumpPressed = true; } keys.jump = true; }, function(){ keys.jump = false; });
+  bind('btnPause', function(){ togglePause(); }, function(){});
+
+  overlayBtn.addEventListener('click', function(){
+    if (state === 'pause') togglePause();
+    else if (state === 'over') startLevel(levelIdx, false);
+    else if (state === 'clear') startLevel(levelIdx + 1, true);
+    else if (state === 'allclear') goMenu();
+  });
+  overlayBtn2.addEventListener('click', function(){ if (overlayBtn2Fn) overlayBtn2Fn(); });
+  overlayBtn3.addEventListener('click', function(){ if (overlayBtn3Fn) overlayBtn3Fn(); });
+  soundLabel.addEventListener('click', function(){ toggleMute(); });
+
+  // ---- 測試用 hook(#debug)----
+  if (location.hash === '#debug') {
+    window.__ttys = {
+      getState: function(){ return state; },
+      getLevel: function(){ return levelIdx; },
+      getLevels: function(){ return LEVELS; },
+      getFrameCount: function(){ return frameCount; },
+      getBest: function(){ return bestScore; },
+      getScore: function(){ return score; },
+      getCoins: function(){ return coinsGot; },
+      getLives: function(){ return lives; },
+      getUnlocked: function(){ return unlocked; },
+      getAch: function(){ return achGot.slice(); },
+      getSettings: function(){ return { shake: settings.shake, colorblind: settings.colorblind, touch: settings.touch, sfxVol: settings.sfxVol, musicVol: settings.musicVol }; },
+      getDiff: function(){ return diffIdx; },
+      setDiff: function(i){ diffIdx = clamp(i, 0, DIFFS.length - 1); enemyMul = DIFFS[diffIdx].spd; saveDiff(); },
+      setSetting: function(k, v){ if (k === 'shake' || k === 'colorblind' || k === 'touch') { settings[k] = !!v; } else if (k === 'sfxVol' || k === 'musicVol') { settings[k] = clamp(Math.round(Number(v)) || 0, 0, 4); } else if (k === 'lang') { settings.lang = String(v); } saveSettings(); },
+      getMusicTimer: function(){ return musicTimer; },
+      audioActx: function(){ ensureAudio(); return actx; },
+      startLevel: function(i, keep){ startLevel(i, !!keep); },
+      teleport: function(x, y){ player.x = x; player.y = y; player.vx = 0; player.vy = 0; cameraX = clamp(x - W * 0.35, 0, Math.max(0, worldWidth - W)); },
+      forceWin: function(){ winLevel(); },
+      hurt: function(){ loseLife('debug'); },
+      damage: function(){ takeDamage('debug'); },
+      pressJump: function(){ keys.jumpPressed = true; keys.jump = true; },
+      releaseJump: function(){ keys.jump = false; },
+      getPlayer: function(){ return player; },
+      getBoss: function(){ return boss; },
+      getBossWarned: function(){ return bossWarned; },
+      getCoin: function(i){ return coins[i] || null; },
+      getEnemies: function(){ return enemies.slice(); },
+      giveStar: function(){ if (player) { player.starT = 4000; } },
+      getFx: function(){ return { shakeT: shakeT, hitStopT: hitStopT, particles: particles.length }; },
+      getPad: function(){ return { left: gp.left, right: gp.right, jump: gp.jump, jumpPressed: gp.jumpPressed }; },
+      getTimes: function(){ return bestTimes.slice(); },
+      getLevelBests: function(){ return levelBests.slice(); },
+      getCoinPct: function(){ return coinPct.slice(); },
+      setCoinPct: function(i, v){ if (i >= 0 && i < coinPct.length && typeof v === 'number') { coinPct[i] = Math.max(0, Math.min(100, Math.round(v))); saveSave(); } },
+      getFloaters: function(){ var o = []; for (var i = 0; i < floaters.length; i++) o.push(floaters[i].txt); return o; },
+      getTutSeen: function(){ return tutSeen; },
+      showSelect: function(){ menuView = 'select'; buildMenu(); },
+      getPool: function(){ return pool.length; },
+      getParts: function(){ return particles.slice(); },
+      getMovers: function(){ return movers.slice(); },
+      getSprings: function(){ return springs.slice(); },
+      getPlatforms: function(){ return platforms.slice(); },
+      getCheckpoints: function(){ return checkpoints.slice(); },
+      getPipes: function(){ return pipes.slice(); },
+      getWaterZones: function(){ return waterZones.slice(); },
+      isInWater: function(){ return player ? !!player.inWater : false; },
+      getWindZones: function(){ return windZones.slice(); },
+      getUnder: function(){ return inUnder; },
+      getUnderWorld: function(){ return underWorld; },
+      getUnderCoins: function(){ return underCoinsGot; },
+      getUnderTotal: function(){ return underTotalCoins; },
+      warpUnder: function(){ enterUnder(); },
+      warpExit: function(){ exitUnder(); },
+      spawnTest: function(n){ spawnParticles(100, 100, n, 'puff'); }
+    };
+  }
+
+  // ---- 初始化:停在主選單 ----
+  window.addEventListener('blur', function(){ if (state === 'play') togglePause(); });
+  menuView = 'title';
+  buildMenu();
+  menuEl.classList.add('show');
+  hudEl.classList.add('hide');
+  touchEl.classList.add('hide');
+  state = 'menu';
+  theme = 'grass';
+  scheduleFrame(frame);
+  fitCanvas();
+  if (window.addEventListener) window.addEventListener('resize', fitCanvas);
+
+})();
+</script>
+</body>
+</html>
+
