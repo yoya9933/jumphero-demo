@@ -13,6 +13,12 @@ Jump Hero (跳跳勇者) 是一個單檔 HTML 5 平台跳躍遊戲。玩家使�
 - 到達旗幟即過關
 - P：暫停 / M：音效開關
 
+## 線上網址
+https://yoya9933.github.io/jumphero-demo/
+
+## 部署狀態
+GitHub Pages 已啟用，使用 master 分支，網址 https://yoya9933.github.io/jumphero-demo/ 返回 200 且內容含遊戲標題「跳跳勇者」。
+
 ## 原創聲明
 本遊戲為原創角色與素材，單檔 HTML 格式，可直接開啟遊玩。所有角色、關卡設計、音效、音樂均為原創，不侵犯任何第三方版權。
 
