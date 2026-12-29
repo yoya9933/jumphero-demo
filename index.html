@@ -315,6 +315,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
   var state = 'menu';            // menu / play / pause / over / clear / allclear
   var menuView = 'title';        // title / select / help / ach / settings / about / credits
   var resumeSave = null;
+  var respawnCp = -1;
   var menuButtons = [], menuFocus = 0;
   var levelIdx = 0;
   var score = 0, coinsGot = 0, lives = 3, crumbleFalls = 0;
@@ -415,15 +416,33 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
         if (typeof v2.settings.sfxVol === 'number') settings.sfxVol = clamp(Math.round(v2.settings.sfxVol), 0, 4);
         if (typeof v2.settings.musicVol === 'number') settings.musicVol = clamp(Math.round(v2.settings.musicVol), 0, 4);
       }
-      if (v2.resume && typeof v2.resume === 'object' && typeof v2.resume.idx === 'number') resumeSave = { idx: v2.resume.idx };
+      if (v2.resume && typeof v2.resume === 'object' && typeof v2.resume.idx === 'number') {
+        var rpSrc = (v2.resume.respawn && typeof v2.resume.respawn === 'object') ? v2.resume.respawn : ((v2.respawn && typeof v2.respawn === 'object') ? v2.respawn : null);
+        var loadedRp = null;
+        if (rpSrc && typeof rpSrc.x === 'number' && isFinite(rpSrc.x) && typeof rpSrc.y === 'number' && isFinite(rpSrc.y)) {
+          loadedRp = { x: rpSrc.x, y: rpSrc.y, cp: (typeof rpSrc.cp === 'number' && isFinite(rpSrc.cp)) ? Math.round(rpSrc.cp) : -1 };
+        }
+        resumeSave = { idx: v2.resume.idx, respawn: loadedRp };
+      }
       if (Array.isArray(v2.times)) { for (var ti = 0; ti < bestTimes.length; ti++) bestTimes[ti] = (typeof v2.times[ti] === 'number' && v2.times[ti] > 0) ? v2.times[ti] : 0; }
       if (Array.isArray(v2.levelBests)) { for (var li = 0; li < levelBests.length; li++) levelBests[li] = (typeof v2.levelBests[li] === 'number' && v2.levelBests[li] > 0) ? Math.round(v2.levelBests[li]) : 0; }
       if (Array.isArray(v2.coinPct)) { for (var ci = 0; ci < coinPct.length; ci++) coinPct[ci] = (typeof v2.coinPct[ci] === 'number' && v2.coinPct[ci] >= 0) ? Math.min(100, Math.round(v2.coinPct[ci])) : 0; }
       if (typeof v2.tutSeen === 'boolean') tutSeen = v2.tutSeen;
     }
   } catch (e) {}
+  function currentResumeRespawn(){
+    if (inUnder) {
+      if (underReturnRespawn) return { x: underReturnRespawn.x, y: underReturnRespawn.y, cp: respawnCp };
+      if (resumeSave && resumeSave.respawn) return { x: resumeSave.respawn.x, y: resumeSave.respawn.y, cp: resumeSave.respawn.cp };
+    }
+    return { x: respawn.x, y: respawn.y, cp: respawnCp };
+  }
+  function syncResume(saveNow){
+    resumeSave = { idx: levelIdx, respawn: currentResumeRespawn() };
+    if (saveNow) saveSave();
+  }
   function saveSave(){
-    try { localStorage.setItem('ttys_save_v2', JSON.stringify({ best: bestScore, muted: muted, unlocked: unlocked, diff: diffIdx, ach: achGot, settings: settings, resume: resumeSave, times: bestTimes, levelBests: levelBests, coinPct: coinPct, tutSeen: tutSeen })); } catch (e) {}
+    try { localStorage.setItem('ttys_save_v2', JSON.stringify({ best: bestScore, muted: muted, unlocked: unlocked, diff: diffIdx, ach: achGot, settings: settings, resume: resumeSave, respawn: resumeSave && resumeSave.respawn ? resumeSave.respawn : null, times: bestTimes, levelBests: levelBests, coinPct: coinPct, tutSeen: tutSeen })); } catch (e) {}
   }
   function saveBest(){ if (score > bestScore) { bestScore = score; } if (score > levelBests[levelIdx]) { levelBests[levelIdx] = score; } saveSave(); }
   function saveMute(){ saveSave(); }
@@ -650,7 +669,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       ],
       items: [ {x:1200, y:330, type:'shield'}, {x:1600, y:280, type:'slow'}, {x:1800, y:320, type:'jump'}, {x:2400, y:300, type:'speed'}, {x:2050, y:240, type:'magnet'}, {x:2960, y:340, type:'star'}, {x:3200, y:280, type:'gravity'}, {x:2650, y:300, type:'freeze'} ],
       spikes: [],
-      checkpoints: [ {x:1360, y:360, w:16, h:70}, {x:2520, y:360, w:16, h:70} ],
+      checkpoints: [ {x:1180, y:290, w:16, h:70}, {x:3030, y:300, w:16, h:70} ],
       goal: {x:3300, y:256, w:18, h:64},
       pipes: [ {x:460, y:374, w:44, h:56} ],
       water: [ {x:1345, y:390, w:250, h:40} ],
@@ -718,7 +737,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       ],
       items: [ {x:660, y:300, type:'shield'}, {x:1200, y:280, type:'slow'}, {x:1880, y:230, type:'magnet'}, {x:2200, y:260, type:'jump'}, {x:2720, y:270, type:'star'}, {x:3100, y:250, type:'gravity'}, {x:1500, y:290, type:'speed'}, {x:2450, y:260, type:'freeze'} ],
       spikes: [ {x:240, y:412, w:80, h:18}, {x:1180, y:412, w:60, h:18} ],
-      checkpoints: [ {x:1060, y:360, w:16, h:70}, {x:2180, y:360, w:16, h:70}, {x:3200, y:360, w:16, h:70} ],
+      checkpoints: [ {x:900, y:310, w:16, h:70}, {x:2420, y:280, w:16, h:70}, {x:3000, y:290, w:16, h:70} ],
       goal: {x:3480, y:366, w:18, h:64},
       pipes: [ {x:2260, y:374, w:44, h:56} ],
       water: [ {x:1965, y:390, w:280, h:40} ],
@@ -786,7 +805,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       ],
       items: [ {x:530, y:270, type:'shield'}, {x:1100, y:220, type:'slow'}, {x:1640, y:130, type:'magnet'}, {x:2000, y:200, type:'jump'}, {x:2350, y:250, type:'star'}, {x:2800, y:220, type:'gravity'}, {x:900, y:240, type:'speed'}, {x:2550, y:235, type:'freeze'} ],
       spikes: [],
-      checkpoints: [ {x:1540, y:330, w:16, h:70}, {x:2560, y:270, w:16, h:70}, {x:2820, y:330, w:16, h:70} ],
+      checkpoints: [ {x:1400, y:270, w:16, h:70}, {x:1900, y:250, w:16, h:70}, {x:2560, y:270, w:16, h:70} ],
       goal: {x:2960, y:336, w:18, h:64},
       pipes: [ {x:120, y:344, w:44, h:56} ],
       water: [ {x:1550, y:390, w:200, h:40} ],
@@ -854,7 +873,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       ],
       items: [ {x:1180, y:310, type:'shield'}, {x:1700, y:260, type:'slow'}, {x:2320, y:280, type:'magnet'}, {x:2800, y:240, type:'jump'}, {x:3170, y:250, type:'star'}, {x:3500, y:230, type:'gravity'}, {x:1400, y:280, type:'speed'}, {x:3350, y:240, type:'freeze'} ],
       spikes: [],
-      checkpoints: [ {x:1380, y:360, w:16, h:70}, {x:2520, y:360, w:16, h:70}, {x:3540, y:360, w:16, h:70} ],
+      checkpoints: [ {x:1180, y:290, w:16, h:70}, {x:3000, y:300, w:16, h:70} ],
       goal: {x:3680, y:366, w:18, h:64},
       pipes: [ {x:380, y:374, w:44, h:56} ],
       water: [ {x:100, y:390, w:130, h:40} ],
@@ -923,7 +942,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       ],
       items: [ {x:1200, y:310, type:'shield'}, {x:1750, y:250, type:'slow'}, {x:2330, y:290, type:'magnet'}, {x:2780, y:240, type:'jump'}, {x:3140, y:260, type:'star'}, {x:3450, y:240, type:'gravity'}, {x:1450, y:270, type:'speed'}, {x:3300, y:250, type:'freeze'} ],
       spikes: [ {x:260, y:412, w:80, h:18}, {x:3590, y:412, w:80, h:18} ],
-      checkpoints: [ {x:1380, y:360, w:16, h:70}, {x:2520, y:360, w:16, h:70}, {x:3540, y:360, w:16, h:70} ],
+      checkpoints: [ {x:1180, y:290, w:16, h:70}, {x:2380, y:260, w:16, h:70}, {x:3360, y:280, w:16, h:70} ],
       goal: {x:3680, y:366, w:18, h:64},
       pipes: [ {x:120, y:374, w:44, h:56} ],
       water: [ {x:165, y:390, w:335, h:40} ],
@@ -997,7 +1016,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       movers: [ {axis:'y', x:2620, y:330, w:90, h:16, min:300, max:380, speed:1.2, dir:1} ],
       items: [ {x:1240, y:330, type:'shield'}, {x:1680, y:280, type:'slow'}, {x:2040, y:330, type:'magnet'}, {x:2480, y:280, type:'jump'}, {x:2840, y:330, type:'star'}, {x:3150, y:280, type:'gravity'}, {x:1500, y:300, type:'speed'}, {x:3000, y:305, type:'freeze'} ],
       spikes: [],
-      checkpoints: [ {x:1380, y:360, w:16, h:70}, {x:2260, y:360, w:16, h:70}, {x:3000, y:360, w:16, h:70} ],
+      checkpoints: [ {x:1260, y:290, w:16, h:70}, {x:1660, y:280, w:16, h:70}, {x:2860, y:290, w:16, h:70} ],
       goal: {x:3860, y:366, w:18, h:64},
       boss: {name:'熔岩巨像', x:3500, x1:2980, x2:3780, hp:3},
       pipes: [ {x:300, y:374, w:44, h:56} ],
@@ -1029,7 +1048,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
       items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
       spikes: [],
-      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      checkpoints: [{"x":840,"y":360,"w":16,"h":70},{"x":1300,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
       goal: {"x":3100,"y":366,"w":18,"h":64}
     },
     {
@@ -1041,7 +1060,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
       items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
       spikes: [],
-      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      checkpoints: [{"x":840,"y":360,"w":16,"h":70},{"x":1300,"y":360,"w":16,"h":70},{"x":2870,"y":360,"w":16,"h":70}],
       goal: {"x":3170,"y":366,"w":18,"h":64}
     },
     {
@@ -1053,7 +1072,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
       items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
       spikes: [],
-      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      checkpoints: [{"x":840,"y":360,"w":16,"h":70},{"x":1300,"y":360,"w":16,"h":70},{"x":2940,"y":360,"w":16,"h":70}],
       goal: {"x":3240,"y":366,"w":18,"h":64}
     },
     {
@@ -1065,7 +1084,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
       items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
       spikes: [],
-      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      checkpoints: [{"x":840,"y":360,"w":16,"h":70},{"x":1300,"y":360,"w":16,"h":70},{"x":3050,"y":360,"w":16,"h":70}],
       goal: {"x":3310,"y":366,"w":18,"h":64}
     },
     {
@@ -1077,7 +1096,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
       items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
       spikes: [],
-      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      checkpoints: [{"x":840,"y":360,"w":16,"h":70},{"x":1300,"y":360,"w":16,"h":70},{"x":3100,"y":360,"w":16,"h":70}],
       goal: {"x":3380,"y":366,"w":18,"h":64}
     },
     {
@@ -1089,7 +1108,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
       items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
       spikes: [],
-      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      checkpoints: [{"x":840,"y":360,"w":16,"h":70},{"x":1300,"y":360,"w":16,"h":70},{"x":1870,"y":360,"w":16,"h":70},{"x":3150,"y":360,"w":16,"h":70}],
       goal: {"x":3450,"y":366,"w":18,"h":64}
     },
     {
@@ -1101,7 +1120,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
       items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
       spikes: [],
-      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      checkpoints: [{"x":840,"y":360,"w":16,"h":70},{"x":1300,"y":360,"w":16,"h":70},{"x":1870,"y":360,"w":16,"h":70},{"x":3220,"y":360,"w":16,"h":70}],
       goal: {"x":3520,"y":366,"w":18,"h":64}
     },
     {
@@ -1113,7 +1132,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
       items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
       spikes: [],
-      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      checkpoints: [{"x":840,"y":360,"w":16,"h":70},{"x":1300,"y":360,"w":16,"h":70},{"x":1870,"y":360,"w":16,"h":70},{"x":3330,"y":360,"w":16,"h":70}],
       goal: {"x":3590,"y":366,"w":18,"h":64}
     },
     {
@@ -1125,7 +1144,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
       items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
       spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
-      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      checkpoints: [{"x":840,"y":360,"w":16,"h":70},{"x":1300,"y":360,"w":16,"h":70},{"x":1870,"y":360,"w":16,"h":70},{"x":3360,"y":360,"w":16,"h":70}],
       goal: {"x":3660,"y":366,"w":18,"h":64}
     },
     {
@@ -1137,7 +1156,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
       items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
       spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
-      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      checkpoints: [{"x":840,"y":360,"w":16,"h":70},{"x":1300,"y":360,"w":16,"h":70},{"x":1870,"y":360,"w":16,"h":70},{"x":3430,"y":360,"w":16,"h":70}],
       goal: {"x":3730,"y":366,"w":18,"h":64}
     },
     {
@@ -1149,7 +1168,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
       items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
       spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
-      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      checkpoints: [{"x":840,"y":360,"w":16,"h":70},{"x":1300,"y":360,"w":16,"h":70},{"x":1870,"y":360,"w":16,"h":70},{"x":2420,"y":360,"w":16,"h":70},{"x":3500,"y":360,"w":16,"h":70}],
       goal: {"x":3800,"y":366,"w":18,"h":64}
     },
     {
@@ -1161,7 +1180,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
       items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
       spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
-      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      checkpoints: [{"x":840,"y":360,"w":16,"h":70},{"x":1300,"y":360,"w":16,"h":70},{"x":1870,"y":360,"w":16,"h":70},{"x":2420,"y":360,"w":16,"h":70},{"x":3540,"y":360,"w":16,"h":70}],
       goal: {"x":3870,"y":366,"w":18,"h":64}
     },
     {
@@ -1173,7 +1192,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
       items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
       spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
-      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      checkpoints: [{"x":840,"y":360,"w":16,"h":70},{"x":1300,"y":360,"w":16,"h":70},{"x":1870,"y":360,"w":16,"h":70},{"x":2420,"y":360,"w":16,"h":70},{"x":3640,"y":360,"w":16,"h":70}],
       goal: {"x":3940,"y":366,"w":18,"h":64}
     },
     {
@@ -1185,7 +1204,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
       items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
       spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
-      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      checkpoints: [{"x":840,"y":360,"w":16,"h":70},{"x":1300,"y":360,"w":16,"h":70},{"x":1870,"y":360,"w":16,"h":70},{"x":2420,"y":360,"w":16,"h":70},{"x":3710,"y":360,"w":16,"h":70}],
       goal: {"x":4010,"y":366,"w":18,"h":64}
     },
     {
@@ -1197,7 +1216,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
       items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
       spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
-      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      checkpoints: [{"x":840,"y":360,"w":16,"h":70},{"x":1300,"y":360,"w":16,"h":70},{"x":1870,"y":360,"w":16,"h":70},{"x":2420,"y":360,"w":16,"h":70},{"x":3780,"y":360,"w":16,"h":70}],
       goal: {"x":4080,"y":366,"w":18,"h":64}
     },
     {
@@ -1209,7 +1228,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
       items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
       spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
-      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      checkpoints: [{"x":840,"y":360,"w":16,"h":70},{"x":1300,"y":360,"w":16,"h":70},{"x":1870,"y":360,"w":16,"h":70},{"x":2420,"y":360,"w":16,"h":70},{"x":2840,"y":360,"w":16,"h":70},{"x":3850,"y":360,"w":16,"h":70}],
       goal: {"x":4150,"y":366,"w":18,"h":64}
     },
     {
@@ -1221,7 +1240,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
       items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
       spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
-      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      checkpoints: [{"x":840,"y":360,"w":16,"h":70},{"x":1300,"y":360,"w":16,"h":70},{"x":1870,"y":360,"w":16,"h":70},{"x":2420,"y":360,"w":16,"h":70},{"x":2840,"y":360,"w":16,"h":70},{"x":3920,"y":360,"w":16,"h":70}],
       goal: {"x":4220,"y":366,"w":18,"h":64}
     },
     {
@@ -1233,7 +1252,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
       items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
       spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
-      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      checkpoints: [{"x":840,"y":360,"w":16,"h":70},{"x":1300,"y":360,"w":16,"h":70},{"x":1870,"y":360,"w":16,"h":70},{"x":2420,"y":360,"w":16,"h":70},{"x":2840,"y":360,"w":16,"h":70},{"x":3990,"y":360,"w":16,"h":70}],
       goal: {"x":4290,"y":366,"w":18,"h":64}
     },
     {
@@ -1245,7 +1264,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
       items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
       spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
-      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70}],
+      checkpoints: [{"x":840,"y":360,"w":16,"h":70},{"x":1300,"y":360,"w":16,"h":70},{"x":1870,"y":360,"w":16,"h":70},{"x":2420,"y":360,"w":16,"h":70},{"x":2840,"y":360,"w":16,"h":70},{"x":4060,"y":360,"w":16,"h":70}],
       goal: {"x":4360,"y":366,"w":18,"h":64}
     },
     {
@@ -1257,7 +1276,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       movers: [{"axis":"y","x":2540,"y":300,"w":90,"h":16,"min":280,"max":360,"speed":1.2,"dir":1}],
       items: [{"x":400,"y":250,"type":"shield"},{"x":780,"y":250,"type":"slow"},{"x":1160,"y":250,"type":"magnet"},{"x":1540,"y":250,"type":"jump"},{"x":1920,"y":250,"type":"star"},{"x":2300,"y":250,"type":"gravity"},{"x":2680,"y":250,"type":"speed"},{"x":3060,"y":250,"type":"freeze"}],
       spikes: [{"x":700,"y":412,"w":80,"h":18},{"x":2200,"y":412,"w":80,"h":18}],
-      checkpoints: [{"x":1000,"y":360,"w":16,"h":70},{"x":2000,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70},{"x":3420,"y":360,"w":16,"h":70}],
+      checkpoints: [{"x":840,"y":360,"w":16,"h":70},{"x":1870,"y":360,"w":16,"h":70},{"x":2800,"y":360,"w":16,"h":70},{"x":3420,"y":360,"w":16,"h":70}],
       goal: {"x":4430,"y":366,"w":18,"h":64}
     },
   ];
@@ -1317,6 +1336,13 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
     player = { x:respawn.x, y:respawn.y, w:PLAYER_W, h:PLAYER_H, vx:0, vy:0, onGround:false, jumps:0, face:1,
                 coyote:0, buffer:0, jumpHeld:false, landT:0, jumpT:0, walkPhase:0, standOn:null, shield:false, magnetT:0, starT:0, slowT:0, speedBoostT:0, jumpBoostT:0, gravityT:0, freezeT:0, hurtT:0, inWater:false };
     cameraX = clampCam(camTargetOf(player.x));
+    bossShots.length = 0; bossEngaged = false;
+    if (bossbarEl) bossbarEl.classList.remove('show');
+    if (boss && !boss.dead) {
+      var bcfg = LEVELS[levelIdx].boss;
+      if (bcfg) boss.x = bcfg.x;
+      boss.y = 360; boss.dir = -1; boss.shootT = 50; boss.hurtT = 0;
+    }
   }
 
   // ---- v206 地下寶窟:area swap(warp pipe)----
@@ -1383,8 +1409,9 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
     setMusicMode(mmode);
   }
 
-  function startLevel(idx, keepScore){
+  function startLevel(idx, keepScore, fromResume){
     levelIdx = idx;
+    var savedResume = fromResume ? resumeSave : null;
     resumeSave = null;
     buildLevel(idx);
     if (!keepScore) { score = 0; crumbleFalls = 0; }
@@ -1393,8 +1420,21 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
     particles.length = 0; combo = 0; comboTimer = 0; floaters.length = 0;
     deathsThisLevel = 0;
     stompsThisLevel = 0; maxComboThisLevel = 0; powerTypesGot = {};
+    respawnCp = -1;
     respawn = { x: LEVELS[idx].spawnX, y: LEVELS[idx].spawnY };
+    if (fromResume && savedResume && savedResume.idx === idx && savedResume.respawn) {
+      var sr = savedResume.respawn;
+      if (typeof sr.cp === 'number' && sr.cp >= 0 && sr.cp < checkpoints.length) {
+        var rcp = checkpoints[sr.cp];
+        rcp.active = true;
+        respawnCp = sr.cp;
+        respawn = { x: rcp.x - 8, y: rcp.y + rcp.h - PLAYER_H };
+      } else if (typeof sr.x === 'number' && isFinite(sr.x) && sr.x >= 0 && sr.x <= worldWidth && typeof sr.y === 'number' && isFinite(sr.y) && sr.y >= -200 && sr.y <= 1200) {
+        respawn = { x: sr.x, y: sr.y };
+      }
+    }
     resetPlayer();
+    resumeSave = { idx: levelIdx, respawn: { x: respawn.x, y: respawn.y, cp: respawnCp } };
     acc = 0; frameCount = 0; shakeT = 0; shakeMag = 0; hitStopT = 0;
     hideOverlay(); hideMenu();
     hudEl.classList.remove('hide'); if (settings.touch) touchEl.classList.remove('hide');
@@ -1415,6 +1455,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       spawnFloat(tx, player.y - 120, tr('採金幣得分!'), '#ffd700', 100);
       saveSave();
     }
+    saveSave();
     state = 'play';
     musicStart();
   }
@@ -1427,7 +1468,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
     combo = 0; comboTimer = 0;
     lives--; updateHUD();
     if (lives <= 0) { endGame(tr('遊戲結束'), msg || tr('愛心用完了,再試一次吧!')); }
-    else { resetPlayer(); player.hurtT = RESPAWN_GRACE; }
+    else { resetPlayer(); player.hurtT = RESPAWN_GRACE; syncResume(true); }
   }
   function takeDamage(msg){
     if (player.starT > 0 || player.hurtT > 0) return;
@@ -1443,7 +1484,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
   }
 
   function endGame(title, msg){
-    resumeSave = { idx: levelIdx };
+    resumeSave = { idx: levelIdx, respawn: currentResumeRespawn() };
     var isScoreRecord = score > bestScore;
     var scoreRecMsg = isScoreRecord ? (LANG === 'en' ? ' New score record!' : ' 新得分紀錄!') : '';
     saveBest(); updateHUD(); musicStop();
@@ -1452,6 +1493,8 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
   }
 
   function winLevel(){
+    resumeSave = null;
+    saveSave();
     var isPerfect = deathsThisLevel === 0 && totalCoins > 0 && coinsGot >= totalCoins;
     score += 100;
     if (isPerfect) score += 50;
@@ -1505,6 +1548,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
   function goMenu(){
     musicStop(); player = null;
     state = 'menu'; menuView = 'title';
+    saveSave();
     buildMenu(); showMenu(); hideOverlay();
   }
 
@@ -1624,6 +1668,9 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       if (!cp.active && rects(player, cp)) {
         cp.active = true;
         respawn = { x: cp.x - 8, y: cp.y + cp.h - PLAYER_H };
+        respawnCp = i;
+        resumeSave = { idx: levelIdx, respawn: { x: respawn.x, y: respawn.y, cp: respawnCp } };
+        saveSave();
         spawnParticles(cp.x + cp.w/2, cp.y + 20, 10, 'sparkle');
         sfxCheckpoint();
         spawnFloat(cp.x + cp.w/2, cp.y - 10, tr('存檔點!'), '#8ad6ff');
@@ -1914,7 +1961,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       pProg.textContent = LANG === 'en' ? 'Adventure progress: ' + unlocked + ' / ' + LEVELS.length + ' levels unlocked · ' + achGot.length + ' / ' + ACH.length + ' achievements' : '冒險進度:已解鎖 ' + unlocked + ' / ' + LEVELS.length + ' 關 · 成就 ' + achGot.length + ' / ' + ACH.length;
       menuBody.appendChild(pProg);
       var row = document.createElement('div'); row.className = 'btnrow';
-      if (resumeSave && resumeSave.idx >= 0 && resumeSave.idx < LEVELS.length) { row.appendChild(makeBtn(LANG === 'en' ? 'Continue - Level ' + (resumeSave.idx + 1) : '繼續遊戲 第' + (resumeSave.idx + 1) + '關', '', function(){ startLevel(resumeSave.idx, false); })); }
+      if (resumeSave && resumeSave.idx >= 0 && resumeSave.idx < LEVELS.length) { row.appendChild(makeBtn(LANG === 'en' ? 'Continue - Level ' + (resumeSave.idx + 1) : '繼續遊戲 第' + (resumeSave.idx + 1) + '關', '', function(){ startLevel(resumeSave.idx, false, true); })); }
       row.appendChild(makeBtn(tr('開始遊戲'), '', function(){ startLevel(0, false); }));
       row.appendChild(makeBtn(tr('選擇關卡'), 'alt', function(){ menuView = 'select'; buildMenu(); }));
       row.appendChild(makeBtn(tr('操作說明'), 'alt', function(){ menuView = 'help'; buildMenu(); }));
@@ -2681,7 +2728,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       setSetting: function(k, v){ if (k === 'shake' || k === 'colorblind' || k === 'touch') { settings[k] = !!v; } else if (k === 'sfxVol' || k === 'musicVol') { settings[k] = clamp(Math.round(Number(v)) || 0, 0, 4); } else if (k === 'lang') { settings.lang = String(v); } saveSettings(); },
       getMusicTimer: function(){ return musicTimer; },
       audioActx: function(){ ensureAudio(); return actx; },
-      startLevel: function(i, keep){ startLevel(i, !!keep); },
+      startLevel: function(i, keep, fromResume){ startLevel(i, !!keep, !!fromResume); },
       teleport: function(x, y){ player.x = x; player.y = y; player.vx = 0; player.vy = 0; cameraX = clamp(x - W * 0.35, 0, Math.max(0, worldWidth - W)); },
       forceWin: function(){ winLevel(); },
       hurt: function(){ loseLife('debug'); },
@@ -2689,6 +2736,8 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       pressJump: function(){ keys.jumpPressed = true; keys.jump = true; },
       releaseJump: function(){ keys.jump = false; },
       getPlayer: function(){ return player; },
+      getRespawn: function(){ return { x: respawn.x, y: respawn.y, cp: respawnCp }; },
+      getResume: function(){ return resumeSave; },
       getBoss: function(){ return boss; },
       getBossWarned: function(){ return bossWarned; },
       getCoin: function(i){ return coins[i] || null; },
