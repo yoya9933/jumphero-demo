@@ -1,26 +1,35 @@
-# Jump Hero - 網頁平台跳躍冒險
+<div align="center">
 
-## 遊戲說明
-Jump Hero (跳跳勇者) 是一個單檔 HTML 5 平台跳躍遊戲。玩家使用方向鍵或 A/D 移動，空白鍵或 W 跳躍（可二段跳），需要踩敵人、收集金幣，避開尖刺、刺球和熔岩池，利用彈簧床超級跳躍和移動平台，最終到達旗幟過關。遊戲包含六關：草原、洞窟、天空、冰原、大漠、熔岩，每關都有獨特的主題和機制。
+# 🎮 Jump Hero · 跳跳勇者
 
-## 玩法
-- ← → 或 A/D：移動
-- ↑ / W / 空白鍵：跳躍（可二段跳）
-- 踩敵人（藍色飛鳥可踩、紅色巨角怪會衝撞）
-- 收集金幣
-- 彈簧床 Super Jump
-- 避開尖刺、刺球、熔岩池
-- 到達旗幟即過關
-- P：暫停 / M：音效開關
+**單檔 HTML5 平台跳躍冒險 — 六大主題關卡、二段跳、踩敵人、收集金幣，一路衝向旗幟**
 
-## 線上網址
-https://yoya9933.github.io/jumphero-demo/
+[![Play Now](https://img.shields.io/badge/▶%20Play%20Now-線上遊玩-e11d48?style=for-the-badge)](https://yoya9933.github.io/jumphero-demo/)
+![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
+![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-181717?style=flat-square&logo=githubpages&logoColor=white)
 
-## 部署狀態
-GitHub Pages 已啟用，使用 master 分支，網址 https://yoya9933.github.io/jumphero-demo/ 返回 200 且內容含遊戲標題「跳跳勇者」。
+</div>
 
-## 原創聲明
-本遊戲為原創角色與素材，單檔 HTML 格式，可直接開啟遊玩。所有角色、關卡設計、音效、音樂均為原創，不侵犯任何第三方版權。
+---
 
-## 來源
-本項目基於 yoya9933/jumphero 遊戲引擎輸出的 `outputs/platformer.html` (v229 build) 建立的線上 demo 版本。原始碼儲存庫請參考：yoya9933/jumphero
+## 🕹️ 玩法
+
+| 按鍵 | 動作 |
+| --- | --- |
+| ← → 或 A / D | 左右移動 |
+| ↑ / W / 空白鍵 | 跳躍（支援二段跳） |
+| P | 暫停 |
+| M | 音效開關 |
+
+- 踩藍色飛鳥得分，避開會衝撞的紅色巨角怪
+- 躲開尖刺、刺球與熔岩池，善用彈簧床超級跳躍與移動平台
+- 收集金幣、抵達旗幟即過關
+
+## 🗺️ 六大關卡
+
+草原 → 洞窟 → 天空 → 冰原 → 大漠 → 熔岩，每關擁有獨特主題與機關機制。
+
+## 🛠️ 技術棧
+
+單檔 HTML5 Canvas 遊戲，角色、關卡、音效與音樂全數原創製作，開啟 `index.html` 或[線上遊玩](https://yoya9933.github.io/jumphero-demo/)即可開玩。
