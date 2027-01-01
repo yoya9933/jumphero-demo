@@ -13,14 +13,17 @@
   .hint { color:#9aa7bd; font-size:13px; margin:0; }
   #stage { position:relative; width:100%; max-width:840px; padding:14px; }
   canvas { width:100%; height:auto; display:block; border-radius:16px; background:#87ceeb; box-shadow:0 12px 34px rgba(0,0,0,.45); }
-  .panel { position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:12px; background:rgba(10,14,25,.78); border-radius:16px; text-align:center; padding:20px; overflow:auto; }
+  .panel { position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:linear-gradient(180deg, rgba(18,24,44,.92), rgba(10,14,25,.86)); border:1px solid rgba(255,255,255,.10); border-radius:16px; text-align:center; padding:24px; overflow:auto; box-shadow:inset 0 0 60px rgba(0,0,0,.35); }
   .panel.show { display:flex; }
-  .panel h2 { margin:0 0 4px; font-size:26px; }
+  .panel h2 { margin:0 0 4px; font-size:30px; letter-spacing:3px; color:#ffd700; text-shadow:0 2px 12px rgba(255,215,0,.35); }
   .panel p { margin:0; color:#c3cede; font-size:14px; max-width:600px; line-height:1.7; white-space:pre-line; }
-  .btnrow { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
-  .btn { pointer-events:auto; cursor:pointer; border:none; border-radius:12px; padding:10px 22px; font-size:15px; font-weight:700; background:#ff5670; color:#fff; box-shadow:0 6px 18px rgba(255,86,112,.4); }
-  .btn.alt { background:#2c7be5; box-shadow:0 6px 18px rgba(44,123,229,.4); }
-  .btn.lock { background:#3a4557; color:#8b97ad; cursor:not-allowed; box-shadow:none; }
+  .btnrow { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+  .btn { pointer-events:auto; cursor:pointer; border:1px solid rgba(255,255,255,.16); border-radius:12px; padding:11px 24px; font-size:15px; font-weight:700; background:linear-gradient(180deg,#ff6b82,#ff5670); color:#fff; box-shadow:0 6px 18px rgba(255,86,112,.4); transition:transform .12s ease, filter .12s ease, box-shadow .12s ease; }
+  .btn:hover { filter:brightness(1.13); transform:translateY(-1px); box-shadow:0 8px 22px rgba(255,86,112,.55); }
+  .btn.alt { background:linear-gradient(180deg,#3a8bf0,#2c7be5); box-shadow:0 6px 18px rgba(44,123,229,.4); }
+  .btn.alt:hover { filter:brightness(1.13); transform:translateY(-1px); box-shadow:0 8px 22px rgba(44,123,229,.55); }
+  .btn.lock { background:#3a4557; color:#8b97ad; cursor:not-allowed; box-shadow:none; border:none; }
+  .btn.lock:hover { filter:none; transform:none; box-shadow:none; }
   .btn:active { transform:scale(.96); }
   .btn.focus { outline:3px solid #ffd700; box-shadow:0 0 14px rgba(255,215,0,.45); }
   .hud { position:absolute; top:20px; left:22px; right:22px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; pointer-events:none; font-weight:700; text-shadow:0 2px 4px rgba(0,0,0,.5); font-size:13px; }
@@ -86,7 +89,7 @@
     <button class="tbtn" id="btnPause" aria-label="暫停遊戲">暫停 ⏸</button>
   </div>
 </div>
-<footer id="footLine">原創角色與素材 · 單檔 HTML,可直接開啟遊玩 · 六關冒險:草原、洞窟、天空、冰原、大漠、熔岩</footer>
+<footer id="footLine">原創角色與素材 · 單檔 HTML,可直接開啟遊玩 · 26 關冒險:草原、洞窟、天空、冰原、大漠、熔岩</footer>
 <script>
 (function(){
   'use strict';
@@ -145,7 +148,7 @@
   var STEP = 1000 / 60, MAX_DT = 250;
   var PLAYER_W = 34, PLAYER_H = 44;
 var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷害,避免存檔點與敵人巡邏路徑重疊的重生陷阱
-  var GAME_VERSION = '1.3.0';
+  var GAME_VERSION = '1.3.1';
 
   // ---- 語系(i18n):中文預設、英文替代;依瀏覽器語系自動選擇,可在設定中覆寫 ----
   var LANG = 'zh';
@@ -262,17 +265,17 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
     '初次通關': 'First Clear',
     '完成任何一個關卡': 'Clear any level',
     '勇者全破': 'Full Adventure',
-    '完成全部六個關卡': 'Clear all six levels',
+    '完成全部 26 關': 'Clear all 26 levels',
     '毫髮無傷': 'Flawless',
     '單關零死亡破關': 'Clear a level without dying',
     '金幣收藏家': 'Coin Collector',
-    '單關收集全部金幣': 'Collect every coin in one level',
+    '收齊單關地面金幣並過關': 'Clear a level with all surface coins',
     '連擊達人': 'Combo Master',
     '單次連擊達 10 以上': 'Reach a combo of 10 or more',
     '巨像終結者': 'Colossus Slayer',
     '打倒熔岩巨像': 'Defeat the Lava Colossus',
     '道具高手': 'Item Master',
-    '拾取護盾/磁鐵/無敵星星': 'Pick up Shield, Magnet or Star',
+    '拾取任一道具': 'Pick up any power-up',
     '硬核勇者': 'Hardcore Hero',
     '在 Hard 難度下破關': 'Clear a level on Hard difficulty',
     '極速通關': 'Speed Runner',
@@ -280,13 +283,13 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
     '連擊宗師': 'Combo Grandmaster',
     '單次連擊達 15 以上': 'Reach a combo of 15 or more',
     '金幣量產': 'Coin Surge',
-    '單關收集 15 個金幣': 'Collect 15 coins in one level',
+    '單關收集 15 枚地面金幣': 'Collect 15 surface coins in one level',
     '金幣宗師': 'Coin Grandmaster',
-    '六關皆收集 100% 金幣': 'Collect 100% coins in all six levels',
+    '全部 26 關都收齊地面金幣': 'Collect all surface coins in all 26 levels',
     '九死一生': 'Close Call',
     '單關僅剩 1 條命時破關': 'Clear a level with only 1 life left',
     '完美過關': 'Perfect Clear',
-    '單關零死亡且採齊全部金幣破關': 'Clear a level with zero deaths and all coins',
+    '收齊單關地面金幣並零死亡過關': 'Clear a level with zero deaths and all surface coins',
     '道具全收集': 'Full Arsenal',
     '單關拾取全部 8 種道具': 'Collect all 8 power-up types in one level',
     '全部金幣收集!': 'All coins collected!',
@@ -337,19 +340,19 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
   // ---- 成就 ----
   var ACH = [
     { id: 'first_clear', name: '初次通關', desc: '完成任何一個關卡' },
-    { id: 'all_clear', name: '勇者全破', desc: '完成全部六個關卡' },
+    { id: 'all_clear', name: '勇者全破', desc: '完成全部 26 關' },
     { id: 'no_hurt', name: '毫髮無傷', desc: '單關零死亡破關' },
-    { id: 'coin_master', name: '金幣收藏家', desc: '單關收集全部金幣' },
+    { id: 'coin_master', name: '金幣收藏家', desc: '收齊單關地面金幣並過關' },
     { id: 'combo_king', name: '連擊達人', desc: '單次連擊達 10 以上' },
     { id: 'boss_slayer', name: '巨像終結者', desc: '打倒熔岩巨像' },
-    { id: 'power_up', name: '道具高手', desc: '拾取護盾/磁鐵/無敵星星' },
+    { id: 'power_up', name: '道具高手', desc: '拾取任一道具' },
     { id: 'hard_clear', name: '硬核勇者', desc: '在 Hard 難度下破關' },
     { id: 'speedrun', name: '極速通關', desc: '45 秒內完成任一關卡' },
     { id: 'combo_master', name: '連擊宗師', desc: '單次連擊達 15 以上' },
-    { id: 'coin_surge', name: '金幣量產', desc: '單關收集 15 個金幣' },
-    { id: 'coin_grandmaster', name: '金幣宗師', desc: '六關皆收集 100% 金幣' },
+    { id: 'coin_surge', name: '金幣量產', desc: '單關收集 15 枚地面金幣' },
+    { id: 'coin_grandmaster', name: '金幣宗師', desc: '全部 26 關都收齊地面金幣' },
     { id: 'close_call', name: '九死一生', desc: '單關僅剩 1 條命時破關' },
-    { id: 'perfect_clear', name: '完美過關', desc: '單關零死亡且採齊全部金幣破關' },
+    { id: 'perfect_clear', name: '完美過關', desc: '收齊單關地面金幣並零死亡過關' },
     { id: 'power_all', name: '道具全收集', desc: '單關拾取全部 8 種道具' }
   ];
   var achGot = [];
@@ -377,19 +380,91 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
   var levelBests = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
   var coinPct = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
   var tutSeen = false;
+  var achievementIds = ACH.map(function(a){ return a.id; });
+  function validAchievements(ids){
+    return ids.filter(function(id, i){ return achievementIds.indexOf(id) >= 0 && ids.indexOf(id) === i; });
+  }
+  // Only a local save can originate progress. No inbound platform events.
+  var PlatformBridge = {
+    unlock: function(id){
+      try { if (typeof window.notifySteamAchievement === 'function') window.notifySteamAchievement(id); } catch (e) {}
+    },
+    mirror: function(raw){
+      try { if (typeof window.pushCloudSave === 'function') window.pushCloudSave(raw); } catch (e) {}
+    }
+  };
+  // Detect accidental corruption, including edits that still parse as JSON.
+  function saveChecksum(text){
+    var a = 1, b = 0;
+    for (var i = 0; i < text.length; i++) {
+      a = (a + text.charCodeAt(i)) % 65521;
+      b = (b + a) % 65521;
+    }
+    return (b * 65536 + a).toString(16);
+  }
+  function validIndex(n){ return typeof n === 'number' && isFinite(n) && n >= 0 && Math.floor(n) === n; }
+  function localRead(k){
+    try { return localStorage.getItem(k); } catch (e) { return null; }
+  }
+  var StorageAdapter = (function(){
+    var key = 'ttys_save_v2', lastGood = null, recovered = false;
+    function read(k){
+      var raw = localRead(k);
+      if (!raw) return null;
+      try {
+        var data = JSON.parse(raw);
+        if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('shape');
+        // Older v2 saves are partial objects without integrity metadata.
+        if ('checksum' in data || 'format' in data) {
+          var checksum = data.checksum;
+          delete data.checksum;
+          if (data.format !== 2 || checksum !== saveChecksum(JSON.stringify(data))) throw Error('checksum');
+        }
+        if (!Object.keys(data).some(function(k){
+          return ['best','muted','unlocked','diff','ach','settings','resume','times','levelBests','coinPct','tutSeen'].indexOf(k) >= 0;
+        }) || ('best' in data && !validIndex(data.best)) ||
+            ('unlocked' in data && !validIndex(data.unlocked)) ||
+            ('diff' in data && !validIndex(data.diff)) ||
+            ('ach' in data && !Array.isArray(data.ach)) ||
+            (data.resume && !validIndex(data.resume.idx))) throw Error('fields');
+        lastGood = raw;
+        return data;
+      } catch (e) { backupBroken(k, raw); return null; }
+    }
+    return {
+      load: function(){
+        var primary = read(key);
+        if (primary) return primary;
+        recovered = true;
+        return read(key + '_previous');
+      },
+      save: function(data){
+        data.format = 2;
+        data.checksum = saveChecksum(JSON.stringify(data));
+        var raw = JSON.stringify(data);
+        if (!recovered && raw === lastGood) return;
+        // A full quota must not prevent replacing the primary save.
+        if (lastGood && !recovered) { try { localStorage.setItem(key + '_previous', lastGood); } catch (e) {} }
+        try { localStorage.setItem(key, raw); } catch (e) { return; }
+        lastGood = raw;
+        recovered = false;
+        PlatformBridge.mirror(raw);
+      }
+    };
+  })();
   try {
-    bestScore = parseInt(localStorage.getItem('ttys_best') || '0', 10) || 0;
-    muted = localStorage.getItem('ttys_mute') === '1';
-    unlocked = parseInt(localStorage.getItem('ttys_unlocked') || '1', 10) || 1;
+    bestScore = parseInt(localRead('ttys_best') || '0', 10) || 0;
+    muted = localRead('ttys_mute') === '1';
+    unlocked = parseInt(localRead('ttys_unlocked') || '1', 10) || 1;
     if (unlocked < 1) unlocked = 1;
-    var dParsed = parseInt(localStorage.getItem('ttys_diff'), 10);
+    var dParsed = parseInt(localRead('ttys_diff'), 10);
     diffIdx = isNaN(dParsed) ? 1 : clamp(dParsed, 0, DIFFS.length - 1);
     enemyMul = DIFFS[diffIdx].spd;
-    var achRaw = localStorage.getItem('ttys_ach');
+    var achRaw = localRead('ttys_ach');
     try { achGot = achRaw ? JSON.parse(achRaw) : []; } catch (e) { achGot = []; backupBroken('ttys_ach', achRaw); }
     if (!Array.isArray(achGot)) achGot = [];
     var sParsed = null;
-    var settingsRaw = localStorage.getItem('ttys_settings');
+    var settingsRaw = localRead('ttys_settings');
     try { sParsed = settingsRaw ? JSON.parse(settingsRaw) : null; } catch (e) { sParsed = null; backupBroken('ttys_settings', settingsRaw); }
     if (sParsed && typeof sParsed === 'object') {
       settings.shake = sParsed.shake !== false;
@@ -399,9 +474,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       if (typeof sParsed.sfxVol === 'number') settings.sfxVol = clamp(Math.round(sParsed.sfxVol), 0, 4);
       if (typeof sParsed.musicVol === 'number') settings.musicVol = clamp(Math.round(sParsed.musicVol), 0, 4);
     }
-    var v2 = null;
-    var v2Raw = localStorage.getItem('ttys_save_v2');
-    try { v2 = v2Raw ? JSON.parse(v2Raw) : null; } catch (e) { v2 = null; backupBroken('ttys_save_v2', v2Raw); }
+    var v2 = StorageAdapter.load();
     if (v2 && typeof v2 === 'object') {
       if (typeof v2.best === 'number') bestScore = v2.best;
       if (typeof v2.muted === 'boolean') muted = v2.muted;
@@ -430,6 +503,8 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       if (typeof v2.tutSeen === 'boolean') tutSeen = v2.tutSeen;
     }
   } catch (e) {}
+  achGot = validAchievements(achGot);
+  achGot.forEach(PlatformBridge.unlock);
   function currentResumeRespawn(){
     if (inUnder) {
       if (underReturnRespawn) return { x: underReturnRespawn.x, y: underReturnRespawn.y, cp: respawnCp };
@@ -442,7 +517,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
     if (saveNow) saveSave();
   }
   function saveSave(){
-    try { localStorage.setItem('ttys_save_v2', JSON.stringify({ best: bestScore, muted: muted, unlocked: unlocked, diff: diffIdx, ach: achGot, settings: settings, resume: resumeSave, respawn: resumeSave && resumeSave.respawn ? resumeSave.respawn : null, times: bestTimes, levelBests: levelBests, coinPct: coinPct, tutSeen: tutSeen })); } catch (e) {}
+    StorageAdapter.save({ best: bestScore, muted: muted, unlocked: unlocked, diff: diffIdx, ach: achGot, settings: settings, resume: resumeSave, respawn: resumeSave && resumeSave.respawn ? resumeSave.respawn : null, times: bestTimes, levelBests: levelBests, coinPct: coinPct, tutSeen: tutSeen });
   }
   function saveBest(){ if (score > bestScore) { bestScore = score; } if (score > levelBests[levelIdx]) { levelBests[levelIdx] = score; } saveSave(); }
   function saveMute(){ saveSave(); }
@@ -466,7 +541,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
     var oB = document.getElementById('overlayBtn'); if (oB) oB.textContent = tr('繼續');
     var bW = document.getElementById('bosslabel'); if (bW && !boss) bW.textContent = tr('王');
     var fT = document.getElementById('footLine');
-    if (fT) fT.textContent = LANG === 'en' ? 'Original characters and assets · Single HTML file - open and play · Six levels: Grasslands, Cave, Sky, Ice Fields, Desert, Lava' : '原創角色與素材 · 單檔 HTML,可直接開啟遊玩 · 六關冒險:草原、洞窟、天空、冰原、大漠、熔岩';
+    if (fT) fT.textContent = LANG === 'en' ? 'Original characters and assets · Single HTML file - open and play · 26 levels across six themes: Grasslands, Cave, Sky, Ice Fields, Desert, Lava' : '原創角色與素材 · 單檔 HTML,可直接開啟遊玩 · 26 關冒險:草原、洞窟、天空、冰原、大漠、熔岩';
   }
   function applyLang(){
     if (settings.lang === 'en') LANG = 'en';
@@ -477,11 +552,11 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
   applyLang();
   var achToastTimer = null;
   function unlockAch(id){
-    if (achGot.indexOf(id) >= 0) return;
+    if (achGot.indexOf(id) >= 0 || achievementIds.indexOf(id) < 0) return;
     var nm = id;
     for (var i = 0; i < ACH.length; i++) { if (ACH[i].id === id) { nm = ACH[i].name; break; } }
     achGot.push(id); saveAch();
-    if (typeof window.notifySteamAchievement === 'function') { try { window.notifySteamAchievement(id); } catch (e) {} }
+    PlatformBridge.unlock(id);
     showAchToast(LANG === 'en' ? ('Achievement unlocked: ' + tr(nm)) : ('成就解鎖:' + nm));
     sfxAch();
   }
@@ -677,7 +752,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       underground: {
         width: 1400, spawnX: 80, spawnY: 386, theme: 'under',
         exitX: 180, exitY: 386,
-        exitPipe: {x:1300, y:374, w:44, h:56},
+        exitPipe: {x:1356, y:374, w:44, h:56},
         platforms: [
           {x:0, y:430, w:1400, h:50, ground:true},
           {x:340, y:330, w:120, h:22},
@@ -744,7 +819,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       underground: {
         width: 1400, spawnX: 80, spawnY: 386, theme: 'under',
         exitX: 1990, exitY: 386,
-        exitPipe: {x:1300, y:374, w:44, h:56},
+        exitPipe: {x:1356, y:374, w:44, h:56},
         platforms: [
           {x:0, y:430, w:1400, h:50, ground:true},
           {x:340, y:330, w:120, h:22},
@@ -812,7 +887,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       underground: {
         width: 1400, spawnX: 80, spawnY: 386, theme: 'under',
         exitX: 260, exitY: 356,
-        exitPipe: {x:1300, y:374, w:44, h:56},
+        exitPipe: {x:1356, y:374, w:44, h:56},
         platforms: [
           {x:0, y:430, w:1400, h:50, ground:true},
           {x:340, y:330, w:120, h:22},
@@ -880,7 +955,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       underground: {
         width: 1400, spawnX: 80, spawnY: 386, theme: 'under',
         exitX: 120, exitY: 386,
-        exitPipe: {x:1300, y:374, w:44, h:56},
+        exitPipe: {x:1356, y:374, w:44, h:56},
         platforms: [
           {x:0, y:430, w:1400, h:50, ground:true},
           {x:340, y:330, w:120, h:22},
@@ -949,7 +1024,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       underground: {
         width: 1400, spawnX: 80, spawnY: 386, theme: 'under',
         exitX: 480, exitY: 386,
-        exitPipe: {x:1300, y:374, w:44, h:56},
+        exitPipe: {x:1356, y:374, w:44, h:56},
         platforms: [
           {x:0, y:430, w:1400, h:50, ground:true},
           {x:340, y:330, w:120, h:22},
@@ -977,7 +1052,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
         {x:1240, y:360, w:60,   h:18},
         {x:1360, y:430, w:240,  h:50, ground:true},
         {x:1640, y:350, w:60,   h:18},
-        {x:1760, y:430, w:240,  h:50, ground:true},
+        {x:1760, y:430, w:260,  h:50, ground:true},
         {x:2040, y:360, w:60,   h:18},
         {x:2160, y:430, w:240,  h:50, ground:true},
         {x:2440, y:350, w:60,   h:18},
@@ -990,7 +1065,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
         {x:800,  y:432, w:160, h:48},
         {x:1200, y:432, w:160, h:48},
         {x:1600, y:432, w:160, h:48},
-        {x:2000, y:432, w:160, h:48},
+        {x:2020, y:432, w:140, h:48},
         {x:2400, y:432, w:160, h:48},
         {x:2800, y:432, w:160, h:48}
       ],
@@ -1024,7 +1099,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       underground: {
         width: 1400, spawnX: 80, spawnY: 386, theme: 'under',
         exitX: 100, exitY: 386,
-        exitPipe: {x:1300, y:374, w:44, h:56},
+        exitPipe: {x:1356, y:374, w:44, h:56},
         platforms: [
           {x:0, y:430, w:1400, h:50, ground:true},
           {x:340, y:330, w:120, h:22},
@@ -1281,6 +1356,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
     },
   ];
   unlocked = clamp(unlocked, 1, LEVELS.length);
+  if (resumeSave && resumeSave.idx >= LEVELS.length) resumeSave = null;
 
   function buildLevel(idx){
     var L = LEVELS[idx];
@@ -1401,7 +1477,8 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
     respawn = underReturnRespawn;
     cameraX = clampCam(camTargetOf(player.x));
     inUnder = false;
-    pipeCd = 30;
+    // Allow the player to cross the entrance after returning upstream.
+    pipeCd = 120;
     spawnParticles(player.x + player.w/2, player.y + player.h/2, 12, 'poof');
     spawnFloat(player.x + player.w/2, player.y - 26, tr('回到地面!'), '#8ad6ff');
     sfxWarp();
@@ -1510,7 +1587,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
     sfxWin(); addShake(3); musicStop();
     if (isPerfect) { spawnParticles(goal.x + goal.w / 2, goal.y, 24, 'sparkle'); spawnFloat(goal.x + goal.w / 2, goal.y - 20, tr('完美過關!'), '#ffd700'); }
     var runSecs = Math.round(frameCount / 60);
-    if (runSecs <= 45) unlockAch('speedrun');
+    if (frameCount <= 45 * 60) unlockAch('speedrun');
     var isRecord = bestTimes[levelIdx] === 0 || runSecs < bestTimes[levelIdx];
     if (isRecord) bestTimes[levelIdx] = runSecs;
     var coinPctNow = totalCoins > 0 ? Math.round(coinsGot / totalCoins * 100) : 100;
@@ -1535,7 +1612,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       scoreRecMsg = isScoreRecord ? (LANG === 'en' ? ' New score record!' : ' 新得分紀錄!') : '';
       var coinAvg = 0; for (var ca = 0; ca < coinPct.length; ca++) { coinAvg += coinPct[ca]; } coinAvg = Math.round(coinAvg / coinPct.length);
       var timeSum = 0; for (var tb = 0; tb < bestTimes.length; tb++) { timeSum += bestTimes[tb]; }
-      var statsLine = (LANG === 'en' ? '\nAchievements ' + achGot.length + ' / ' + ACH.length + ' · Avg coins ' + coinAvg + '% · Best times total ' + timeSum + 's · Platforms crumbled ' + crumbleFalls : '\n成就 ' + achGot.length + ' / ' + ACH.length + ' · 六關金幣平均完成率 ' + coinAvg + '% · 最佳時間合計 ' + timeSum + ' 秒 · 平台崩塌 ' + crumbleFalls + ' 次');
+      var statsLine = (LANG === 'en' ? '\nAchievements ' + achGot.length + ' / ' + ACH.length + ' · Avg coins ' + coinAvg + '% · Best times total ' + timeSum + 's · Platforms crumbled ' + crumbleFalls : '\n成就 ' + achGot.length + ' / ' + ACH.length + ' · 26 關金幣平均完成率 ' + coinAvg + '% · 最佳時間合計 ' + timeSum + ' 秒 · 平台崩塌 ' + crumbleFalls + ' 次');
       showOverlay(tr('恭喜全破!'), (LANG === 'en' ? 'You cleared every level! Final score ' + score + ' (personal best ' + bestScore + ').' + scoreRecMsg + '\n' : '你完成了所有關卡!最終得分 ' + score + '(歷史最佳 ' + bestScore + ')。' + scoreRecMsg + '\n') + timeMsg + coinMsg + runStatsMsg() + perfectMsg + statsLine, tr('返回主選單'), tr('再玩一次'), function(){ startLevel(levelIdx, false); });
     }
   }
@@ -1955,7 +2032,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
     if (menuView === 'title') {
       var h = document.createElement('h2'); h.textContent = tr('跳跳勇者'); menuBody.appendChild(h);
       var p = document.createElement('p');
-      p.textContent = LANG === 'en' ? 'Six levels: Grasslands, Cave, Sky, Ice Fields, Desert and Lava. Stomp enemies, collect coins, dodge spikes and spiky balls, leap over lava pools, and ride springs and moving platforms. Touch a checkpoint flag and you respawn there after dying; reach the goal flag to clear the level! Shield, Magnet and Invincibility Star items are hidden inside, plus bonus coins worth +25 hiding in mid-air!' : '六關冒險:草原、洞窟、天空、冰原、大漠、熔岩。踩敵人、收集金幣、避開尖刺與刺球,跳過熔岩池,利用彈簧床與移動平台,抵達存檔點後死亡會從那裏重生,到達旗幟即過關!關卡內藏著護盾、磁鐵與無敵星星道具,空中還藏著 +25 高分的隱藏金幣!';
+      p.textContent = LANG === 'en' ? '26 levels across six themes: Grasslands, Cave, Sky, Ice Fields, Desert and Lava. Stomp enemies, collect coins, dodge spikes and spiky balls, leap over lava pools, and ride springs and moving platforms. Touch a checkpoint flag and you respawn there after dying; reach the goal flag to clear the level! Find eight power-ups including Shield, Magnet and Invincibility Star, plus bonus coins worth +25 hiding in mid-air!' : '26 關冒險:草原、洞窟、天空、冰原、大漠、熔岩。踩敵人、收集金幣、避開尖刺與刺球,跳過熔岩池,利用彈簧床與移動平台,抵達存檔點後死亡會從那裏重生,到達旗幟即過關!關卡內藏著護盾、磁鐵與無敵星星等八種道具,空中還藏著 +25 高分的隱藏金幣!';
       menuBody.appendChild(p);
       var pProg = document.createElement('p');
       pProg.textContent = LANG === 'en' ? 'Adventure progress: ' + unlocked + ' / ' + LEVELS.length + ' levels unlocked · ' + achGot.length + ' / ' + ACH.length + ' achievements' : '冒險進度:已解鎖 ' + unlocked + ' / ' + LEVELS.length + ' 關 · 成就 ' + achGot.length + ' / ' + ACH.length;
@@ -2062,7 +2139,7 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       p3.innerHTML = LANG === 'en' ? '← → or A/D: move\n↑ / W / Space: jump (double jump; release early for a shorter hop)\nStomp purple, orange or blue enemies for points; the red horned brute charges at you and dark spiky balls hurt you - jump over them!\nChain coin pickups in a row to build combos and raise the coin score multiplier (up to x4)!\nLava pools kill on contact - cross using floating rocks and moving platforms!\nBoss fight: stomp the Lava Colossus three times to defeat it, and watch out for its lava shots!\nThe yellow spring launches you higher; moving platforms carry you along.\nCracked platforms crumble after you stand on them (half a second on Normal, shorter on Hard, longer on Easy) - hop off before they give way, then rebuild after 3 seconds!\nItems: Shield blocks one hit, Magnet pulls coins for 10s, Invincibility Star lasts 8s, Time Slow halves world speed for 5s, Speed Boost runs faster for 7s, Jump Boost jumps higher for 6s, Low Gravity floats longer for 8s, Freeze stops enemies for 5s.\nTouch a small flag (checkpoint) and you respawn there after dying.\nP or Esc to pause · M sound on/off · R restart · Esc returns to the menu from result screens · touch buttons for phones and tablets' : '← → 或 A/D:移動\n↑ / W / 空白鍵:跳躍(可二段跳,放開按鍵可截斷高度)\n踩紫色/橙色/藍色敵人得分;紅色巨角怪會衝撞你,深色刺球會傷害你,跳過它!\n連續拾取金幣會累積連擊,提升金幣得分倍率(最高 x4)!\n熔岩池碰觸即死,靠浮石與移動平台跨越!\n王戰:踩「熔岩巨像」三腳才能打倒,小心它發射的熔岩彈!\n黃色彈簧床把你彈得更高;移動平台會載著你走。\n帶裂紋的平台站立一會兒後會崩塌(一般 0.5 秒,困難模式更快、簡單模式更慢),請快跳離;3 秒後自動復原。\n拾取道具:護盾擋一次傷害、磁鐵吸幣10秒、無敵星星8秒、時間減速讓世界半速5秒、加速提高移速7秒、跳躍強化跳得更高6秒、低重力漂浮更久8秒、凍結敵人停止移動5秒。\n抵達小旗幟(存檔點)後,死亡會從那裏重生。\nP 或 Esc 暫停 · M 音效開關 · R 重新開始 · 結束畫面按 Esc 返回選單 · 觸控按鈕給手機/平板';
       menuBody.appendChild(p3);
       var p3b = document.createElement('p');
-      p3b.textContent = LANG === 'en' ? 'Gamepad: D-pad or left stick to move, A (Cross) to jump, B returns to the menu from result screens, Start to pause.' : '手把:十字鍵或左搖桿移動、A(交叉鍵)跳躍、B 鍵於結束畫面返回選單、Start 鍵暫停。';
+      p3b.textContent = LANG === 'en' ? 'Gamepad: D-pad or left stick to move, A (Cross) to jump, B returns to the menu from result screens, Start to pause or resume. In menus, use ↑/↓ or W/S and Enter, or the D-pad and A.' : '手把:十字鍵或左搖桿移動、A(交叉鍵)跳躍、B 鍵於結束畫面返回選單、Start 暫停或繼續。選單用 ↑/↓ 或 W/S 搭配 Enter，也可用十字鍵與 A 確認。';
       menuBody.appendChild(p3b);
       var p3c = document.createElement('p');
       p3c.textContent = LANG === 'en' ? 'Difficulty (Easy / Normal / Hard) changes your lives (5 / 3 / 2) and enemy speed - pick one in Settings. Settings also covers screen shake, color-blind friendly colors, touch buttons, sound and music volume, and language. Progress, best times and settings are saved automatically.' : '難度(Easy / Normal / Hard)影響生命數(5 / 3 / 2)與敵人速度,可在設定中挑選;設定另含畫面震動、色盲輔助配色、觸控按鈕、音效與音樂音量、語系;進度、最佳時間與設定都會自動存檔。';
@@ -2222,14 +2299,23 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
   }
 
   // ---- v206 水管繪製 ----
-  function drawPipeAt(px, py, pw, ph){
+  function drawPipeAt(px, py, pw, ph, isExit){
     var x = px - cameraX;
     if (x > W || x + pw < 0) return;
-    ctx.fillStyle = '#48b060'; roundRect(x, py, pw, ph, 5); ctx.fill();
-    ctx.fillStyle = '#2c7a3c'; ctx.fillRect(x, py, pw, 7);
-    ctx.fillStyle = '#5ad078'; ctx.fillRect(x + 5, py + 7, pw - 10, 3);
-    ctx.fillStyle = '#1e6b34'; ctx.beginPath(); ctx.ellipse(x + pw/2, py + 4, pw/2 - 5, 5, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(x + 4, py + 10, 3, Math.max(2, ph - 14));
+    var body = isExit ? '#e0873c' : '#3fae58';
+    var rim  = isExit ? '#b05a1e' : '#2c7a3c';
+    var lip  = isExit ? '#f0a556' : '#5cd078';
+    var hole = isExit ? '#703210' : '#175c28';
+    ctx.fillStyle = body; ctx.fillRect(x + 2, py + 9, pw - 4, ph - 9);
+    ctx.fillStyle = rim; roundRect(x - 3, py, pw + 6, 10, 3); ctx.fill();
+    ctx.fillStyle = lip; ctx.fillRect(x - 1, py + 2, pw + 2, 3);
+    ctx.fillStyle = hole; ctx.beginPath(); ctx.ellipse(x + pw/2, py + 5, pw/2 - 3, 4, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.30)'; ctx.fillRect(x + 4, py + 11, 3, Math.max(2, ph - 15));
+    ctx.fillStyle = 'rgba(0,0,0,.20)'; ctx.fillRect(x + pw - 6, py + 11, 2, Math.max(2, ph - 15));
+    var cx = x + pw/2, cy = py + 9 + (ph - 9)/2;
+    ctx.fillStyle = isExit ? '#ffffff' : 'rgba(255,255,255,.8)';
+    if (isExit) { ctx.beginPath(); ctx.moveTo(cx, cy - 8); ctx.lineTo(cx - 6, cy - 2); ctx.lineTo(cx - 2, cy - 2); ctx.lineTo(cx - 2, cy + 7); ctx.lineTo(cx + 2, cy + 7); ctx.lineTo(cx + 2, cy - 2); ctx.lineTo(cx + 6, cy - 2); ctx.closePath(); ctx.fill(); }
+    else { ctx.beginPath(); ctx.moveTo(cx, cy + 8); ctx.lineTo(cx - 6, cy + 2); ctx.lineTo(cx - 2, cy + 2); ctx.lineTo(cx - 2, cy - 7); ctx.lineTo(cx + 2, cy - 7); ctx.lineTo(cx + 2, cy + 2); ctx.lineTo(cx + 6, cy + 2); ctx.closePath(); ctx.fill(); }
   }
 
   // ---- 世界物件 ----
@@ -2380,10 +2466,29 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
       } else if (it.type === 'magnet') {
         ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(ix, iy + 4, 10, Math.PI, 0, false); ctx.stroke();
         ctx.fillStyle = '#ff5670'; ctx.fillRect(ix - 14, iy + 2, 6, 10); ctx.fillRect(ix + 8, iy + 2, 6, 10);
-      } else {
+      } else if (it.type === 'star') {
         ctx.fillStyle = '#ffd700'; ctx.beginPath();
         for (var s2 = 0; s2 < 10; s2++) { var rr = s2 % 2 === 0 ? 14 : 6; var aa = s2 / 10 * 6.283 - 1.57; if (s2 === 0) ctx.moveTo(ix + Math.cos(aa) * rr, iy + Math.sin(aa) * rr); else ctx.lineTo(ix + Math.cos(aa) * rr, iy + Math.sin(aa) * rr); }
         ctx.closePath(); ctx.fill();
+      } else if (it.type === 'slow') {
+        ctx.fillStyle = '#a8d8ff';
+        ctx.beginPath(); ctx.moveTo(ix - 10, iy - 11); ctx.lineTo(ix + 10, iy - 11); ctx.lineTo(ix, iy); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(ix - 10, iy + 11); ctx.lineTo(ix + 10, iy + 11); ctx.lineTo(ix, iy); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#6fb8e8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ix - 11, iy - 12); ctx.lineTo(ix + 11, iy - 12); ctx.moveTo(ix - 11, iy + 12); ctx.lineTo(ix + 11, iy + 12); ctx.stroke();
+      } else if (it.type === 'speed') {
+        ctx.fillStyle = '#ff6b35';
+        ctx.beginPath(); ctx.moveTo(ix + 4, iy - 12); ctx.lineTo(ix - 8, iy + 2); ctx.lineTo(ix - 2, iy + 2); ctx.lineTo(ix - 6, iy + 12); ctx.lineTo(ix + 8, iy - 2); ctx.lineTo(ix + 2, iy - 2); ctx.closePath(); ctx.fill();
+      } else if (it.type === 'jump') {
+        ctx.fillStyle = '#9d4edd';
+        ctx.beginPath(); ctx.moveTo(ix, iy - 12); ctx.lineTo(ix - 8, iy - 2); ctx.lineTo(ix - 3, iy - 2); ctx.lineTo(ix - 3, iy + 11); ctx.lineTo(ix + 3, iy + 11); ctx.lineTo(ix + 3, iy - 2); ctx.lineTo(ix + 8, iy - 2); ctx.closePath(); ctx.fill();
+      } else if (it.type === 'gravity') {
+        ctx.fillStyle = '#7ff0e0'; ctx.beginPath(); ctx.arc(ix, iy - 4, 9, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.arc(ix - 3, iy - 7, 3, 0, 7); ctx.fill();
+        ctx.strokeStyle = '#5fd0c0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ix, iy + 5); ctx.lineTo(ix, iy + 12); ctx.stroke();
+      } else if (it.type === 'freeze') {
+        ctx.strokeStyle = '#8fd8ff'; ctx.lineWidth = 2.5;
+        for (var fa = 0; fa < 3; fa++) { var ang = fa * Math.PI / 3; ctx.beginPath(); ctx.moveTo(ix - Math.cos(ang) * 11, iy - Math.sin(ang) * 11); ctx.lineTo(ix + Math.cos(ang) * 11, iy + Math.sin(ang) * 11); ctx.stroke(); }
+        ctx.fillStyle = '#c8ecff'; ctx.beginPath(); ctx.arc(ix, iy, 3, 0, 7); ctx.fill();
       }
     }
     // 敵人
@@ -2475,9 +2580,9 @@ var RESPAWN_GRACE = 90; // 重生無敵幀:存檔點重生後 90 幀內免疫傷
     }
     // v206 水管
     if (!inUnder) {
-      for (i = 0; i < pipes.length; i++) { var pp = pipes[i]; drawPipeAt(pp.x, pp.y, pp.w, pp.h); }
+      for (i = 0; i < pipes.length; i++) { var pp = pipes[i]; drawPipeAt(pp.x, pp.y, pp.w, pp.h, false); }
     } else if (underWorld && underWorld.exitPipe) {
-      var ep = underWorld.exitPipe; drawPipeAt(ep.x, ep.y, ep.w, ep.h);
+      var ep = underWorld.exitPipe; drawPipeAt(ep.x, ep.y, ep.w, ep.h, true);
     }
     // 終點旗幟
     if (goal) {
